@@ -219,12 +219,22 @@ class DestinationRoute {
   }
 
   template <class Request, class... Args>
-  ReplyT<Request> constructAndLog(
+  FOLLY_ALWAYS_INLINE ReplyT<Request> constructAndLog(
       const Request& req,
       ProxyRequestContextWithInfo<RouterInfo>& ctx,
       Args&&... args) const {
     auto now = nowUs();
     auto reply = createReply<Request>(std::forward<Args>(args)...);
+    logConstructedReply(req, ctx, reply, now);
+    return reply;
+  }
+
+  template <class Request>
+  void logConstructedReply(
+      const Request& req,
+      ProxyRequestContextWithInfo<RouterInfo>& ctx,
+      const ReplyT<Request>& reply,
+      int64_t now) const {
     auto bucketIdOptional = bucketIdOpt();
     std::string_view bucketId;
     if (bucketIdOptional.has_value()) {
@@ -263,7 +273,6 @@ class DestinationRoute {
         fiber_local<RouterInfo>::getNetworkTransportTimeUs(),
         fiber_local<RouterInfo>::getExtraDataCallbacks(),
         bucketId);
-    return reply;
   }
 
   template <class Request>
