@@ -234,27 +234,18 @@ class GetBucketCommandDispatcher {
       folly::StringPiece keyStr,
       Proxy<RouterInfo>& proxy,
       const ProxyRoute<RouterInfo>& proxyRoute) {
-    using KeyBucketKeyspaceTuple =
-        std::tuple<std::string, std::string, std::string, uint32_t>;
     proxy.fiberManager().addTaskFinally(
         [keyStr, &proxy, &proxyRoute]() {
           auto keyBucketKeyspaceTuples =
               std::make_unique<std::vector<KeyBucketKeyspaceTuple>>();
-          auto cb = [&keyBucketKeyspaceTuples](
-                        std::string keyRecorded,
-                        const uint64_t bucketIdRecorded,
-                        const std::string_view bucketizationKeyspaceRecorded,
-                        uint32_t tenantId) {
-            keyBucketKeyspaceTuples->emplace_back(
-                std::move(keyRecorded),
-                folly::to<std::string>(bucketIdRecorded),
-                folly::to<std::string>(bucketizationKeyspaceRecorded),
-                tenantId);
-          };
           folly::fibers::Baton baton;
           auto rctx =
               ProxyRequestContextWithInfo<RouterInfo>::createRecordingNotify(
-                  proxy, baton, nullptr, nullptr, std::move(cb));
+                  proxy,
+                  baton,
+                  nullptr,
+                  nullptr,
+                  recordKeyBuckets(keyBucketKeyspaceTuples));
           Request recordingReq;
           recordingReq.key_ref() = keyStr;
           fiber_local<RouterInfo>::runWithLocals(
@@ -290,6 +281,26 @@ class GetBucketCommandDispatcher {
   }
 
  private:
+  using KeyBucketKeyspaceTuple =
+      std::tuple<std::string, std::string, std::string, uint32_t>;
+
+  FOLLY_ALWAYS_INLINE static ProxyRequestContext::BucketizationCallback
+  recordKeyBuckets(
+      std::unique_ptr<std::vector<KeyBucketKeyspaceTuple>>&
+          keyBucketKeyspaceTuples) {
+    return [&keyBucketKeyspaceTuples](
+               std::string keyRecorded,
+               const uint64_t bucketIdRecorded,
+               const std::string_view bucketizationKeyspaceRecorded,
+               uint32_t tenantId) {
+      keyBucketKeyspaceTuples->emplace_back(
+          std::move(keyRecorded),
+          folly::to<std::string>(bucketIdRecorded),
+          folly::to<std::string>(bucketizationKeyspaceRecorded),
+          tenantId);
+    };
+  }
+
   CallDispatcher<
       // Request List
       typename RouterInfo::RoutableRequests,
