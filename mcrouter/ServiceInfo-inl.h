@@ -14,6 +14,7 @@
 #include <vector>
 
 #include <fmt/format.h>
+#include <folly/CPortability.h>
 #include <folly/Range.h>
 #include <folly/String.h>
 #include <folly/json/json.h>
@@ -90,7 +91,21 @@ class RouteHandlesCommandDispatcher {
     std::string tree;
     int level = 0;
     Request request;
-    RouteHandleTraverser<typename RouterInfo::RouteHandleIf> t(
+    auto t = makeRouteHandlesTraverser(tree, level);
+    if (!key.empty() && key[0] == '{' && key[key.size() - 1] == '}') {
+      carbon::convertFromFollyDynamic(folly::parseJson(key), request);
+    } else {
+      request.key_ref() = key;
+    }
+    fiber_local<RouterInfo>::setSharedCtx(ctx);
+    proxyRoute.traverse(request, t);
+    return tree;
+  }
+
+  FOLLY_ALWAYS_INLINE static RouteHandleTraverser<
+      typename RouterInfo::RouteHandleIf>
+  makeRouteHandlesTraverser(std::string& tree, int& level) {
+    return RouteHandleTraverser<typename RouterInfo::RouteHandleIf>(
         [&tree, &level](const typename RouterInfo::RouteHandleIf& rh) {
           tree.append(std::string(level, ' ') + rh.routeName() + '\n');
           ++level;
@@ -110,14 +125,6 @@ class RouteHandlesCommandDispatcher {
               " port:" + folly::to<std::string>(srHost.getPort()) + '\n');
           return false;
         });
-    if (!key.empty() && key[0] == '{' && key[key.size() - 1] == '}') {
-      carbon::convertFromFollyDynamic(folly::parseJson(key), request);
-    } else {
-      request.key_ref() = key;
-    }
-    fiber_local<RouterInfo>::setSharedCtx(ctx);
-    proxyRoute.traverse(request, t);
-    return tree;
   }
 };
 
