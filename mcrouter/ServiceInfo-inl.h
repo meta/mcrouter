@@ -155,11 +155,7 @@ class RouteCommandDispatcher {
           folly::fibers::Baton baton;
           auto rctx =
               ProxyRequestContextWithInfo<RouterInfo>::createRecordingNotify(
-                  proxy,
-                  baton,
-                  [&destinations](const PoolContext&, const AccessPoint& dest) {
-                    destinations->push_back(dest.toHostPortString());
-                  });
+                  proxy, baton, recordDestinations(destinations));
           Request recordingReq;
           if (!keyStr.empty() && keyStr[0] == '{' &&
               keyStr[keyStr.size() - 1] == '}') {
@@ -194,6 +190,15 @@ class RouteCommandDispatcher {
   }
 
  private:
+  FOLLY_ALWAYS_INLINE static
+      typename ProxyRequestContextWithInfo<RouterInfo>::ClientCallback
+      recordDestinations(
+          std::unique_ptr<std::vector<std::string>>& destinations) {
+    return [&destinations](const PoolContext&, const AccessPoint& dest) {
+      destinations->push_back(dest.toHostPortString());
+    };
+  }
+
   CallDispatcher<
       // Request List
       typename RouterInfo::RoutableRequests,
