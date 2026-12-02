@@ -124,6 +124,16 @@ class ThriftTransportBase : public Transport,
       const folly::exception_wrapper& ew);
 
  private:
+  /**
+   * Maps a failed request's exception to the reply result and message that
+   * makeError() sets. Returns std::nullopt if the exception is not mapped.
+   * The message points into the exception that `ew` owns; copy it before `ew`
+   * is destroyed.
+   */
+  std::optional<std::pair<carbon::Result, const char*>> errorResultAndMessage(
+      const ConnectionState oldState,
+      const folly::exception_wrapper& ew) const;
+
   // AsyncSocket::ConnectCallback overrides
   void connectSuccess() noexcept final;
   void connectErr(const folly::AsyncSocketException& ex) noexcept final;
