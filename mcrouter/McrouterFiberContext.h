@@ -117,10 +117,19 @@ class fiber_local {
   }
 
   static auto makeGuardHelperCopy() {
-    return folly::makeGuard(
-        [temp = folly::fibers::local<McrouterFiberContext>()]() mutable {
-          folly::fibers::local<McrouterFiberContext>() = std::move(temp);
-        });
+    struct Guard {
+      Guard() = default;
+      Guard(const Guard&) = delete;
+      Guard(Guard&&) = delete;
+      Guard& operator=(const Guard&) = delete;
+      Guard& operator=(Guard&&) = delete;
+      ~Guard() {
+        folly::fibers::local<McrouterFiberContext>() = std::move(saved_);
+      }
+
+      McrouterFiberContext saved_{folly::fibers::local<McrouterFiberContext>()};
+    };
+    return Guard{};
   }
 
   static auto makeGuardHelperReset() {
