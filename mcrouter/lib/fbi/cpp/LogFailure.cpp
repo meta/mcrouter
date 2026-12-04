@@ -201,6 +201,61 @@ void setServiceContext(folly::StringPiece service, std::string context) {
 
 namespace detail {
 
+namespace {
+enum class ContextMode { Process, EventOnly, PrefixedProcess };
+
+void dispatch(
+    folly::StringPiece file,
+    int line,
+    folly::StringPiece service,
+    folly::StringPiece category,
+    folly::StringPiece msg,
+    bool skipRateLimit,
+    ContextMode mode,
+    folly::StringPiece eventContext = {}) {
+  std::map<std::string, std::string> contexts;
+  std::vector<std::pair<std::string, HandlerFunc>> handlers;
+  if (auto container = containerSingleton.try_get()) {
+    container->withRLock([&](const auto& c) {
+      if (mode != ContextMode::EventOnly) {
+        contexts = c.contexts;
+      }
+      handlers = c.handlers;
+    });
+  }
+  if (mode == ContextMode::EventOnly && !eventContext.empty()) {
+    contexts.emplace(service.str(), eventContext.str());
+  } else if (mode == ContextMode::PrefixedProcess && !eventContext.empty()) {
+    auto key = service.str();
+    auto annotated = eventContext.str();
+    if (auto it = contexts.find(key); it != contexts.end()) {
+      if (!it->second.empty()) {
+        annotated += '\n';
+        annotated += it->second;
+      }
+      it->second = std::move(annotated);
+    } else {
+      // Use the same fallback text as the Scuba failure logger. Leave the
+      // original entries available to any other failure handlers.
+      if (!contexts.empty()) {
+        annotated += '\n';
+      }
+      for (const auto& [name, context] : contexts) {
+        annotated += name;
+        annotated += ": ";
+        annotated += context;
+        annotated += '\n';
+      }
+      contexts.emplace(std::move(key), std::move(annotated));
+    }
+  }
+  for (auto& handler : handlers) {
+    handler.second(file, line, service, category, msg, contexts, skipRateLimit);
+  }
+}
+
+} // namespace
+
 void log(
     folly::StringPiece file,
     int line,
@@ -208,17 +263,46 @@ void log(
     folly::StringPiece category,
     folly::StringPiece msg,
     bool skipRateLimit) {
-  std::map<std::string, std::string> contexts;
-  std::vector<std::pair<std::string, HandlerFunc>> handlers;
-  if (auto container = containerSingleton.try_get()) {
-    container->withRLock([&](const auto& c) {
-      contexts = c.contexts;
-      handlers = c.handlers;
-    });
-  }
-  for (auto& handler : handlers) {
-    handler.second(file, line, service, category, msg, contexts, skipRateLimit);
-  }
+  dispatch(
+      file, line, service, category, msg, skipRateLimit, ContextMode::Process);
+}
+
+void logWithContext(
+    folly::StringPiece file,
+    int line,
+    folly::StringPiece service,
+    folly::StringPiece category,
+    folly::StringPiece msg,
+    folly::StringPiece context,
+    bool skipRateLimit) {
+  dispatch(
+      file,
+      line,
+      service,
+      category,
+      msg,
+      skipRateLimit,
+      ContextMode::EventOnly,
+      context);
+}
+
+void logWithContextPrefix(
+    folly::StringPiece file,
+    int line,
+    folly::StringPiece service,
+    folly::StringPiece category,
+    folly::StringPiece msg,
+    folly::StringPiece prefix,
+    bool skipRateLimit) {
+  dispatch(
+      file,
+      line,
+      service,
+      category,
+      msg,
+      skipRateLimit,
+      ContextMode::PrefixedProcess,
+      prefix);
 }
 
 } // namespace detail

@@ -14,6 +14,7 @@
 
 #include <folly/Conv.h>
 #include <folly/String.h>
+#include <folly/container/F14Map.h>
 #include <folly/system/HardwareConcurrency.h>
 
 #include "mcrouter/Proxy.h"
@@ -218,6 +219,17 @@ string optionTypeToString(McrouterOptionData::Type type) {
       return "unknown";
   }
 }
+McrouterOptionMismatch describeMismatch(
+    const string& name,
+    const string& expected,
+    const string& current) {
+  return {
+      .optionName = name,
+      .lunaValue = expected,
+      .mcrouterValue = {},
+      .errorMsg = "luna value " + expected +
+          " and current mcrouter_options value " + current + " are different"};
+}
 } // anonymous namespace
 
 unordered_map<string, string> McrouterOptionsBase::toDict() const {
@@ -339,13 +351,9 @@ vector<McrouterOptionMismatch> McrouterOptionsBase::compare(
           isSame = currValue == *subValue;
         }
         if (!isSame) {
-          McrouterOptionMismatch e;
-          e.optionName = name;
-          e.lunaValue = it->second;
-          e.errorMsg = "luna value " + displayedNewValue +
-              " and current mcrouter_options value " + currValue +
-              " are different";
-          errors.push_back(std::move(e));
+          auto error = describeMismatch(name, displayedNewValue, currValue);
+          error.lunaValue = it->second;
+          errors.push_back(std::move(error));
         }
       } catch (const std::exception& ex) {
         McrouterOptionMismatch e;
@@ -358,6 +366,49 @@ vector<McrouterOptionMismatch> McrouterOptionsBase::compare(
     }
   });
 
+  return errors;
+}
+
+vector<McrouterOptionMismatch> McrouterOptionsBase::compareResolved(
+    const McrouterOptionsBase& expected) const {
+  folly::F14FastMap<string, boost::any> expectedValues;
+  expected.forEach([&](const string& name, auto, const boost::any& value) {
+    expectedValues.emplace(name, value);
+  });
+  vector<McrouterOptionMismatch> errors;
+  size_t matched = 0;
+  forEach([&](const string& name, auto, const boost::any& current) {
+    const auto it = expectedValues.find(name);
+    checkLogic(
+        it != expectedValues.end() && it->second.type() == current.type(),
+        "Option schemas differ");
+    const auto& candidate = it->second;
+    ++matched;
+    const auto equalAs = [&]<typename T>() -> std::optional<bool> {
+      if (const auto ptr = boost::any_cast<T*>(&current)) {
+        return **ptr == **boost::any_cast<T*>(&candidate);
+      }
+      return std::nullopt;
+    };
+    const auto equal = [&]() {
+      if (auto result =
+              equalAs.template operator()<unordered_map<string, string>>()) {
+        return *result;
+      }
+      if (auto result = equalAs.template operator()<vector<string>>()) {
+        return *result;
+      }
+      if (auto result = equalAs.template operator()<double>()) {
+        return *result;
+      }
+      return toString(candidate) == toString(current);
+    }();
+    if (!equal) {
+      errors.push_back(
+          describeMismatch(name, toString(candidate), toString(current)));
+    }
+  });
+  checkLogic(matched == expectedValues.size(), "Option schemas differ");
   return errors;
 }
 

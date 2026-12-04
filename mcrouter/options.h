@@ -88,6 +88,11 @@ class McrouterOptionsBase {
       const std::unordered_map<std::string, std::string>& new_opts,
       const std::unordered_set<std::string>& ignored_opts = {}) const;
 
+  // Compare resolved values without serializing and reparsing option input.
+  // Both objects must have the same schema.
+  std::vector<McrouterOptionMismatch> compareResolved(
+      const McrouterOptionsBase& expected) const;
+
   virtual ~McrouterOptionsBase() {}
 
   virtual void forEach(

@@ -107,6 +107,27 @@ void log(
     folly::StringPiece msg,
     bool skipRateLimit = false);
 
+// Send only this event's context to handlers, never process-wide context.
+void logWithContext(
+    folly::StringPiece file,
+    int line,
+    folly::StringPiece service,
+    folly::StringPiece category,
+    folly::StringPiece msg,
+    folly::StringPiece context,
+    bool skipRateLimit);
+
+// Prefix the context this event would normally display. Existing process
+// contexts are copied, not modified. An empty prefix leaves them unchanged.
+void logWithContextPrefix(
+    folly::StringPiece file,
+    int line,
+    folly::StringPiece service,
+    folly::StringPiece category,
+    folly::StringPiece msg,
+    folly::StringPiece prefix,
+    bool skipRateLimit);
+
 /**
  * log overload to format messages automatically.
  */
