@@ -26,6 +26,27 @@ std::string routerName(const McrouterOptions& opts);
 #define MC_LOG_LUNA_FAILURE(service, category, msg, ...) \
   facebook::memcache::failure::detail::log(              \
       __FILE__, __LINE__, service, category, msg, true, ##__VA_ARGS__)
+// Like MC_LOG_LUNA_FAILURE, but with explicit per-event context.
+#define MC_LOG_LUNA_FAILURE_WITH_CONTEXT(service, category, msg, context) \
+  facebook::memcache::failure::detail::logWithContext(                    \
+      __FILE__,                                                           \
+      __LINE__,                                                           \
+      service,                                                            \
+      category,                                                           \
+      msg,                                                                \
+      context,                                                            \
+      true /* skipRateLimit */)
+
+#define MC_LOG_LUNA_FAILURE_WITH_CONTEXT_PREFIX(             \
+    service, category, msg, prefix)                          \
+  facebook::memcache::failure::detail::logWithContextPrefix( \
+      __FILE__,                                              \
+      __LINE__,                                              \
+      service,                                               \
+      category,                                              \
+      msg,                                                   \
+      prefix,                                                \
+      true /* skipRateLimit */)
 } // namespace mcrouter
 } // namespace memcache
 } // namespace facebook
