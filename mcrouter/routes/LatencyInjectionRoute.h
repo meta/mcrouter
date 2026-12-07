@@ -120,10 +120,16 @@ class LatencyInjectionRoute {
   template <class Request>
   ReplyT<Request> route(const Request& req) const {
     auto& proxy = fiber_local<RouterInfo>::getSharedCtx()->proxy();
-    const auto before_ms = getCurrentTimeInMs();
-    const auto sampledTotalLatency = sampleTotalLatency();
+    // Timestamp must be taken before sampling so that padding targets the total
+    // latency from route entry, including the cost of sampling itself.
+    const bool totalLatencyConfigured = hasTotalLatencyConfig();
+    const uint64_t before_ms =
+        totalLatencyConfigured ? getCurrentTimeInMs() : 0;
+    const auto sampledTotalLatency = totalLatencyConfigured
+        ? sampleTotalLatency()
+        : std::chrono::milliseconds{0};
     SCOPE_EXIT {
-      if (sampledTotalLatency.count() > 0) {
+      if (sampledTotalLatency.count() > 0 && before_ms != 0) {
         auto elapsed =
             std::chrono::milliseconds(getCurrentTimeInMs() - before_ms);
 
@@ -225,13 +231,17 @@ class LatencyInjectionRoute {
   }
 
  private:
+  bool hasTotalLatencyConfig() const {
+    return totalLatency_.count() > 0 || !totalLatencyPercentile_.empty();
+  }
+
   std::chrono::milliseconds sampleTotalLatency() const {
+    if (!hasTotalLatencyConfig()) {
+      return std::chrono::milliseconds{0};
+    }
     // Fixed total latency takes precedence.
     if (totalLatency_.count() > 0) {
       return totalLatency_;
-    }
-    if (totalLatencyPercentile_.empty()) {
-      return std::chrono::milliseconds{0};
     }
     // Draw a random percentile in [0, 100).
     double r = folly::Random::randDouble01() * 100.0;
