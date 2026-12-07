@@ -17,6 +17,7 @@
  */
 
 /** memcache request types */
+// NOLINTNEXTLINE(modernize-use-using): also included from C sources
 typedef enum mc_op_e {
   mc_op_unknown = 0,
   mc_op_echo,
@@ -125,6 +126,7 @@ static inline const char* mc_op_to_string(const mc_op_t op) {
  */
 
 /** mcc response types. */
+// NOLINTNEXTLINE(modernize-use-using): also included from C sources
 typedef enum mc_res_e {
   mc_res_unknown = 0,
   mc_res_deleted,
@@ -428,6 +430,7 @@ static inline int mc_op_has_value(mc_op_t op) {
   }
 }
 
+// NOLINTNEXTLINE(modernize-use-using): also included from C sources
 typedef enum mc_req_err_s {
   mc_req_err_valid,
   mc_req_err_no_key,
