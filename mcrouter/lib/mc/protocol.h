@@ -13,6 +13,7 @@
 #define MC_KEY_MAX_LEN_CARET (2 * 1024)
 #define MC_KEY_MAX_LEN (MC_KEY_MAX_LEN_CARET)
 
+// NOLINTNEXTLINE(modernize-use-using): header is also compiled as C
 typedef enum mc_protocol_e {
   mc_unknown_protocol = 0,
   mc_ascii_protocol = 1,
