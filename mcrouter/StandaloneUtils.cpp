@@ -19,7 +19,6 @@
 #include <vector>
 
 #include <folly/Conv.h>
-#include <folly/system/HardwareConcurrency.h>
 
 #include "mcrouter/CarbonRouterInstance.h"
 #include "mcrouter/McrouterLogFailure.h"
@@ -518,12 +517,13 @@ void buildStandaloneOptions(
     }
   }
 
-  if (standaloneOptions.core_multiplier > 0) {
-    auto c = folly::available_concurrency();
-    if (!standaloneOptions.core_multiplier_threshold ||
-        c >= standaloneOptions.core_multiplier_threshold) {
-      libmcrouterOptions.num_proxies = c * standaloneOptions.core_multiplier;
-    }
+  if (!resolveStandaloneNumProxies(standaloneOptions, libmcrouterOptions)) {
+    LOG(ERROR)
+        << "Invalid standalone core multiplier: proxy count out of range";
+    printUsageAndDie(
+        cmdLineOpts.programName.c_str(),
+        kExitStatusUnrecoverableError,
+        cmdLineOpts.packageName);
   }
 
   if (libmcrouterOptions.enable_failure_logging) {
@@ -542,7 +542,13 @@ void buildStandaloneOptions(
         option);
   }
 
-  // finialize standalone options
+  libmcrouterOptions.service_name =
+      cmdLineOpts.serviceName.empty() ? serviceName : cmdLineOpts.serviceName;
+  if (libmcrouterErrors.empty() && standaloneErrors.empty() &&
+      cmdLineOpts.unrecognizedOptions.empty()) {
+    standaloneApplyLunaSettings(
+        cmdLineOpts.flavor, libmcrouterOptions, standaloneOptions);
+  }
   finalizeStandaloneOptions(standaloneOptions);
 
   // check if the values to provided to the options are sane.
@@ -553,12 +559,6 @@ void buildStandaloneOptions(
         cmdLineOpts.packageName);
   }
 
-  // update service_name and router_name
-  if (cmdLineOpts.serviceName.empty()) {
-    libmcrouterOptions.service_name = serviceName;
-  } else {
-    libmcrouterOptions.service_name = cmdLineOpts.serviceName;
-  }
   if (cmdLineOpts.flavor.empty()) {
     std::string port = "0";
     if (!standaloneOptions.ports.empty()) {

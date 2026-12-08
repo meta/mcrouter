@@ -11,6 +11,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include <folly/system/HardwareConcurrency.h>
 #include <gtest/gtest.h>
 
 #include "mcrouter/StandaloneUtils.h"
@@ -71,4 +72,44 @@ TEST(StandaloneUtilsTest, BuildStandaloneOptionsIsRepeatablePerRouter) {
   EXPECT_EQ("svcB", b.opts.service_name);
   EXPECT_EQ("5002", b.opts.router_name);
   EXPECT_EQ(std::vector<uint16_t>{5002}, b.standaloneOpts.ports);
+}
+
+TEST(StandaloneUtilsTest, ResolvesProxyCountUsingMultiplierAndThreshold) {
+  const auto cores = folly::available_concurrency();
+  ASSERT_GT(cores, 0);
+  McrouterOptions options;
+  options.num_proxies = 17;
+  McrouterStandaloneOptions standalone;
+
+  for (double multiplier : {0., -1.}) {
+    standalone.core_multiplier = multiplier;
+    EXPECT_TRUE(resolveStandaloneNumProxies(standalone, options));
+    EXPECT_EQ(options.num_proxies, 17);
+  }
+  standalone.core_multiplier = 2;
+  standalone.core_multiplier_threshold = cores + 1;
+  EXPECT_TRUE(resolveStandaloneNumProxies(standalone, options));
+  EXPECT_EQ(options.num_proxies, 17);
+  standalone.core_multiplier_threshold = cores;
+  EXPECT_TRUE(resolveStandaloneNumProxies(standalone, options));
+  EXPECT_EQ(options.num_proxies, cores * 2);
+}
+
+TEST(StandaloneUtilsDeathTest, StartupRejectsOverflowingMultiplier) {
+  GTEST_FLAG_SET(death_test_style, "threadsafe");
+  EXPECT_EXIT(
+      {
+        auto cmd = parse({"mcrouter", "--port", "5000"});
+        McrouterOptions options;
+        McrouterStandaloneOptions standalone;
+        buildStandaloneOptions(
+            "svc",
+            cmd,
+            {},
+            {{"ports", "5000"}, {"core_multiplier", "1e100"}},
+            options,
+            standalone);
+      },
+      ::testing::ExitedWithCode(kExitStatusUnrecoverableError),
+      "proxy count out of range");
 }

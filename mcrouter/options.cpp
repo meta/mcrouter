@@ -7,6 +7,8 @@
 
 #include "options.h"
 
+#include <cmath>
+#include <limits>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -20,6 +22,7 @@
 #include "mcrouter/Proxy.h"
 #include "mcrouter/lib/fbi/cpp/LogFailure.h"
 #include "mcrouter/lib/fbi/cpp/util.h"
+#include "mcrouter/standalone_options.h"
 
 using std::string;
 using std::unordered_map;
@@ -430,5 +433,27 @@ string substituteTemplates(string str) {
 }
 
 } // namespace options
+
+namespace mcrouter {
+bool resolveStandaloneNumProxies(
+    const McrouterStandaloneOptions& standalone,
+    McrouterOptions& options) {
+  if (!(standalone.core_multiplier > 0)) {
+    return true;
+  }
+  const auto cores = folly::available_concurrency();
+  if (standalone.core_multiplier_threshold &&
+      cores < standalone.core_multiplier_threshold) {
+    return true;
+  }
+  const auto count = cores * standalone.core_multiplier;
+  const auto limit = std::ldexp(1.0, std::numeric_limits<size_t>::digits);
+  if (!(count < limit)) {
+    return false;
+  }
+  options.num_proxies = static_cast<size_t>(count);
+  return true;
+}
+} // namespace mcrouter
 } // namespace memcache
 } // namespace facebook

@@ -30,6 +30,11 @@ void initStandaloneSSLDualServer(
 
 void finalizeStandaloneOptions(McrouterStandaloneOptions& opts) {}
 
+void standaloneApplyLunaSettings(
+    const std::string& /* selectedFlavor */,
+    McrouterOptions& /* opts */,
+    McrouterStandaloneOptions& /* standaloneOpts */) {}
+
 std::function<void(McServerSession&)> getConnectionAclChecker(
     const std::string& /* serviceIdentity */,
     bool /* enforce */) {

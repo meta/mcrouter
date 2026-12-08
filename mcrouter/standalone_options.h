@@ -31,6 +31,12 @@ namespace mcrouter {
 #undef OPTIONS_FILE
 #undef OPTIONS_NAME
 
+// Resolves the effective proxy count for a standalone launch. Returns false
+// if the multiplier would produce an unrepresentable count.
+bool resolveStandaloneNumProxies(
+    const McrouterStandaloneOptions& standalone,
+    McrouterOptions& options);
+
 } // namespace mcrouter
 } // namespace memcache
 } // namespace facebook
