@@ -283,6 +283,20 @@ folly::F14HashToken prehashHeaderKey(const std::string& key) {
   apache::thrift::transport::THeader::StringToStringMap tokenFactory;
   return tokenFactory.prehash(key);
 }
+
+const folly::F14HashToken& artilleryTraceIdsToken() {
+  static const folly::F14HashToken token = prehashHeaderKey(
+      facebook::contextprop::ContextpropConstants_constants::
+          artillery_trace_ids_header_);
+  return token;
+}
+
+const folly::F14HashToken& artilleryServerBlockToken() {
+  static const folly::F14HashToken token = prehashHeaderKey(
+      facebook::artillery2::artillery_server_block_constants::
+          artillery_server_block_header_);
+  return token;
+}
 } // namespace
 
 bool ThriftTransportUtil::hasArtilleryHeaders(
@@ -292,12 +306,8 @@ bool ThriftTransportUtil::hasArtilleryHeaders(
       ContextpropConstants_constants::artillery_trace_ids_header_;
   const auto& serverBlockHeader = facebook::artillery2::
       artillery_server_block_constants::artillery_server_block_header_;
-  static const folly::F14HashToken traceIdsToken =
-      prehashHeaderKey(traceIdsHeader);
-  static const folly::F14HashToken serverBlockToken =
-      prehashHeaderKey(serverBlockHeader);
-  return responseHeaders.contains(traceIdsToken, traceIdsHeader) ||
-      responseHeaders.contains(serverBlockToken, serverBlockHeader);
+  return responseHeaders.contains(artilleryTraceIdsToken(), traceIdsHeader) ||
+      responseHeaders.contains(artilleryServerBlockToken(), serverBlockHeader);
 }
 
 void ThriftTransportUtil::traceRequest(
@@ -331,22 +341,23 @@ void ThriftTransportUtil::traceResponseImpl(
     carbon::ReplyCommon& response,
     const apache::thrift::transport::THeader::StringToStringMap&
         responseHeaders) {
-  auto artilleryTraceIDs = contextprop::SerDeHelper::decodeAndDeserialize<
-      facebook::contextprop::ArtilleryTraceIDs>(
-      responseHeaders,
-      facebook::contextprop::ContextpropConstants_constants::
-          artillery_trace_ids_header_);
-  if (artilleryTraceIDs) {
-    response.setTraceContext(
-        facebook::contextprop::SerDeHelper::convertToLegacyTraceContext(
-            *artilleryTraceIDs));
+  const auto& traceIdsHeader = facebook::contextprop::
+      ContextpropConstants_constants::artillery_trace_ids_header_;
+  if (auto it = responseHeaders.find(artilleryTraceIdsToken(), traceIdsHeader);
+      it != responseHeaders.end()) {
+    if (auto artilleryTraceIDs =
+            contextprop::SerDeHelper::maybeDecodeAndDeserializeHeader<
+                facebook::contextprop::ArtilleryTraceIDs>(it->second)) {
+      response.setTraceContext(
+          facebook::contextprop::SerDeHelper::convertToLegacyTraceContext(
+              *artilleryTraceIDs));
+    }
   }
 
   const auto& serverBlockHeader = facebook::artillery2::
       artillery_server_block_constants::artillery_server_block_header_;
-  static const folly::F14HashToken serverBlockToken =
-      prehashHeaderKey(serverBlockHeader);
-  if (auto it = responseHeaders.find(serverBlockToken, serverBlockHeader);
+  if (auto it =
+          responseHeaders.find(artilleryServerBlockToken(), serverBlockHeader);
       it != responseHeaders.end()) {
     // Kept serialized here so carbon messages take no thrift dep; the cache
     // client deserializes it.

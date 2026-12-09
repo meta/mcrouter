@@ -95,5 +95,34 @@ TEST(ThriftTransportTest, TraceResponseCopiesServerBlockReport) {
   EXPECT_EQ(serializedReport, response->response->artilleryServerBlockReport());
 }
 
+TEST(ThriftTransportTest, TraceResponseDecodesTraceIdsAlongsideReport) {
+  McGetRequest request{"key"};
+  request.setTraceContext("trace-context");
+
+  using CompleteResponse = apache::thrift::RpcResponseComplete<McGetReply>;
+  folly::Try<CompleteResponse> response{CompleteResponse{
+      .response = folly::Try<McGetReply>{McGetReply{carbon::Result::FOUND}},
+      .responseContext = {},
+  }};
+  ArtilleryTraceIDs replyIds;
+  replyIds.trace_id() = 11;
+  replyIds.edge_id() = 22;
+  response->responseContext.headers.emplace(
+      contextprop::ContextpropConstants_constants::artillery_trace_ids_header_,
+      SerDeHelper::encodeAndSerialize(replyIds));
+  const std::string serializedReport{"serialized-server-block-report"};
+  response->responseContext.headers.emplace(
+      facebook::artillery2::artillery_server_block_constants::
+          artillery_server_block_header_,
+      serializedReport);
+
+  ThriftTransportUtil{}.traceResponse(request, response);
+
+  EXPECT_EQ(
+      *SerDeHelper::encodeUInt64(11) + *SerDeHelper::encodeUInt64(22),
+      response->response->traceContext());
+  EXPECT_EQ(serializedReport, response->response->artilleryServerBlockReport());
+}
+
 } // namespace
 } // namespace facebook::memcache
