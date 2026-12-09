@@ -244,8 +244,69 @@ TEST(McRouteHandleProvider, sr_route) {
   auto rh = setup.getRoute(kSimpleSRRoute);
   EXPECT_TRUE(rh != nullptr);
   EXPECT_EQ(
-      "srroute|service=mcrouter.test.thrifttest.oregon.ucache_ab_conveyor_shadow_proxy|timeout=1000|connect_timeout=1000|keep_routing_prefix=false|salt=|asynclog_name=|set_routing_key=true|client_id=|write_checksum=false|all_checksum=false|jump_threads=false|return_error_on_mc_delete_failure=false|set_shard_id=false|sm_scope=|sm_domain=|skip_thread_affinity=false|set_request_timeout=true|num_affinity_threads=1|partition_start=0|partition_size=0|enable_xxh3_64_checksum=false",
+      "srroute|service=mcrouter.test.thrifttest.oregon.ucache_ab_conveyor_shadow_proxy|timeout=1000|connect_timeout=1000|keep_routing_prefix=false|salt=|asynclog_name=|set_routing_key=true|client_id=|write_checksum=false|all_checksum=false|jump_threads=false|return_error_on_mc_delete_failure=false|set_shard_id=false|sm_scopes=|sm_domain=|skip_thread_affinity=false|set_request_timeout=true|num_affinity_threads=1|partition_start=0|partition_size=0|enable_xxh3_64_checksum=false",
       rh->routeName());
+}
+
+TEST(McRouteHandleProvider, sr_route_shard_manager_scopes) {
+  TestSetup setup;
+  const auto route = setup.getRoute(R"({
+    "type": "SRRoute",
+    "service_name": "mcrouter.test.thrifttest.oregon.ucache_ab_conveyor_shadow_proxy",
+    "set_routing_key": false,
+    "set_shard_id": true,
+    "sm_domain": "local",
+    "sm_scopes": ["eag", "frc"],
+    "asynclog": false
+  })");
+  ASSERT_NE(route, nullptr);
+  EXPECT_NE(
+      route->routeName().find("|sm_scopes=eag,frc|sm_domain=local|"),
+      std::string::npos);
+}
+
+TEST(McRouteHandleProvider, sr_route_single_shard_manager_scope) {
+  TestSetup setup;
+  for (const char* field :
+       {R"("sm_scope": "eag")", R"("sm_scopes": ["eag"])"}) {
+    SCOPED_TRACE(field);
+    const auto config = std::string(R"({
+          "type": "SRRoute",
+          "service_name": "mcrouter.test.thrifttest.oregon.ucache_ab_conveyor_shadow_proxy",
+          "set_routing_key": false,
+          "set_shard_id": true,
+          "sm_domain": "local",
+          "asynclog": false,
+        )") +
+        field + "}";
+    const auto route = setup.getRoute(config.c_str());
+    ASSERT_NE(route, nullptr);
+    EXPECT_NE(
+        route->routeName().find("|sm_scopes=eag|sm_domain=local|"),
+        std::string::npos);
+  }
+}
+
+TEST(McRouteHandleProvider, sr_route_invalid_shard_manager_scopes) {
+  TestSetup setup;
+  for (const char* fields : {
+           R"("sm_scopes": "eag")",
+           R"("sm_scopes": [])",
+           R"("sm_scopes": ["eag", 1])",
+           R"("sm_scopes": ["eag", ""])",
+           R"("sm_scope": "eag", "sm_scopes": ["frc"])",
+       }) {
+    SCOPED_TRACE(fields);
+    const auto config = std::string(R"({
+          "type": "SRRoute",
+          "service_name": "mcrouter.test.thrifttest.oregon.ucache_ab_conveyor_shadow_proxy",
+          "set_routing_key": false,
+          "set_shard_id": true,
+          "asynclog": false,
+        )") +
+        fields + "}";
+    EXPECT_THROW(setup.getRoute(config.c_str()), std::logic_error);
+  }
 }
 
 TEST(McRouteHandleProvider, pool_route_with_invalid_fanout) {
