@@ -2,54 +2,30 @@
 
 ## Flavor Settings System
 
-Mcrouter uses a **per-flavor settings system** built on folly::Settings and Luna Settings. Each flavor (Web, Tao, TaoStandalone) has its own set of option values.
+Use the [McRouter Luna settings guide](facebook/settings/README.md) to choose
+an option and flavor, scope a change, and verify the effective value.
 
-### Option definitions
-
-Mcrouter options are defined in two header files using `MCROUTER_OPTION_TOGGLE` / `MCROUTER_OPTION_*` macros:
-
-- **`mcrouter/mcrouter_options_list.h`** — libmcrouter options (used by all mcrouter instances, embedded and standalone)
-- **`mcrouter/standalone_options_list.h`** — standalone-only options (only used when mcrouter runs as its own binary)
-
-### Flavor configs (dual system — both required)
-
-There are currently **two parallel config systems** for flavor options. Both are still required and must be kept in sync when changing option defaults.
-
-1. **Legacy flavor configs** (`configerator/source/mcrouter/flavors/`):
-   - `{flavor}.cconf` — libmcrouter options for a flavor
-   - `{flavor}-standalone.cconf` — standalone options for a flavor
-   - Compiled into materialized JSON, loaded at startup
-
-2. **Luna Settings** (`configerator/source/mcrouter/settings/{project}/`):
-   - `startup_settings.cconf` — imports defaults from `configerator/source/mcrouter/flavors/luna_options/{project}_options.cinc`
-   - `runtime/runtime_settings.cconf` — runtime-updatable settings
-   - Uses folly::Settings registered per-flavor in `mcrouter/facebook/settings/Settings{Flavor}.cpp`
-
-### Priority (highest wins)
-
-1. **CLI flags** — passed directly via TW spec arguments or systemd bootstrap
-2. **Luna Settings / configerator** — loaded at startup and updated at runtime
-3. **Legacy flavor configs** — loaded at startup
-4. **Compiled defaults** — from the option definition macros in the `.h` files
-
-### Key files
-
-| File | Purpose |
-|------|---------|
-| `mcrouter/mcrouter_options_list.h` | Libmcrouter option definitions |
-| `mcrouter/standalone_options_list.h` | Standalone option definitions |
-| `mcrouter/facebook/settings/flavor_config.yaml` | Codegen metadata for per-flavor Settings classes |
-| `mcrouter/facebook/settings/Settings{Flavor}.{h,cpp}` | Per-flavor folly::Settings registration |
-| `mcrouter/facebook/settings/FlavorProjects.h` | Maps flavor enum → Luna project name |
-| `mcrouter/facebook/settings/Init.cpp` | Loads Luna Settings from configerator for each flavor |
-| `mcrouter/facebook/systemd/mcrouter_bootstrap.py` | JustKnobs-based CLI flag overrides for systemd deployments |
-
-### Checking current option values
-
-- **Legacy flavor configs**: `configerator/source/mcrouter/flavors/{flavor}.cconf` (libmcrouter) and `{flavor}-standalone.cconf` (standalone)
-- **Luna Settings**: `configerator/source/mcrouter/flavors/luna_options/{project}_options.cinc` and `configerator/source/mcrouter/settings/{project}/`
-- **JustKnobs**: `ig/mcrouter:{flavor}_{option_name}`
-- **TW spec CLI args**: hardcoded `--flag` arguments in TW specs (highest priority)
+- Option types and compiled defaults live in
+  [mcrouter_options_list.h](mcrouter_options_list.h) for embedded and standalone
+  routers, and [standalone_options_list.h](standalone_options_list.h) for
+  standalone-only options.
+- Change service policy in Configerator. Start at the consumer's exporter under
+  `source/mcrouter/settings/` and follow its imports to the owning rule.
+  [Init.cpp](facebook/settings/Init.cpp) maps the supported embedded and
+  standalone paths to their config sources. Use runtime settings only for
+  values the consumer rereads; startup options do not change on an existing
+  router.
+- During migration, keep legacy flavor values (`source/mcrouter/flavors/`) in
+  sync with the corresponding Luna values for consumers that still compare
+  against or fall back to legacy. Init, compare, and apply are gated; a blocking
+  mismatch leaves legacy options in use.
+- There is no universal CLI-over-Luna order. Embedded callers layer eligible
+  explicit overrides before comparing; standalone compares Luna against
+  options resolved from the flavor config and launcher arguments. Follow the
+  actual consumer path when checking precedence. The [systemd bootstrap](facebook/systemd/mcrouter_bootstrap.py)
+  maps specific JustKnobs to flags; there is no generic per-option knob.
+- Don't add code overrides for production tuning. Check the effective options
+  on a representative router, not just the source config or the compare result.
 
 ## OSS Build
 
