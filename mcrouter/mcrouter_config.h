@@ -18,6 +18,7 @@ static_assert(false, "mcrouter: invalid build");
 
 #include <chrono>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -155,6 +156,8 @@ bool initCompression(CarbonRouterInstanceBase& router);
 void scheduleSingletonCleanup();
 
 std::unordered_map<std::string, folly::dynamic> additionalConfigParams();
+
+std::optional<bool> getIsOffnet(const McrouterOptions& opts);
 
 folly::dynamic getClientIdentityAttributes(const McrouterOptions& options);
 

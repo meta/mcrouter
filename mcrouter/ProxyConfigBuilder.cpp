@@ -91,6 +91,10 @@ ProxyConfigBuilder::buildGlobalParams(
       {"num-proxies", opts.num_proxies},
   };
 
+  if (const auto isOffnet = getIsOffnet(opts); isOffnet.has_value()) {
+    globalParams.emplace("is-offnet", *isOffnet);
+  }
+
   auto additionalParams = additionalConfigParams();
   for (auto& it : additionalParams) {
     globalParams.emplace(it.first, std::move(it.second));

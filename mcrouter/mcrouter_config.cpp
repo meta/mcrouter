@@ -112,6 +112,10 @@ std::unordered_map<std::string, folly::dynamic> additionalConfigParams() {
   return std::unordered_map<std::string, folly::dynamic>();
 }
 
+std::optional<bool> getIsOffnet(const McrouterOptions&) {
+  return std::nullopt;
+}
+
 folly::dynamic getClientIdentityAttributes(const McrouterOptions&) {
   return folly::dynamic::object;
 }
