@@ -57,6 +57,8 @@ libmcrouter_a_SOURCES = \
   SelectionRouteFactory.h \
   StatsReply.cpp \
   StatsReply.h \
+  RouletteHash.cpp \
+  RouletteHash.h \
   WeightedCh3HashFunc.cpp \
   WeightedCh3HashFunc.h \
   WeightedCh3RvHashFunc.cpp \

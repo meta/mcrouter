@@ -296,6 +296,7 @@ set(MCROUTER_LIB_SOURCES
   mcrouter/lib/RendezvousHashHelper.cpp
   mcrouter/lib/RuntimeVarsData.cpp
   mcrouter/lib/StatsReply.cpp
+  mcrouter/lib/RouletteHash.cpp
   mcrouter/lib/WeightedCh3HashFunc.cpp
   mcrouter/lib/WeightedCh3RvHashFunc.cpp
   mcrouter/lib/WeightedChHashFuncBase.cpp

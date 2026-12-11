@@ -18,6 +18,7 @@ mcrouter_lib_test_SOURCES = \
   RandomRouteTest.cpp \
   RendezvousHashTest.cpp \
   RouteHandleTest.cpp \
+  RouletteHashTest.cpp \
   WeightedChHashFuncBaseTest.cpp \
   WeightedCh3HashFuncTest.cpp \
   WeightedRendezvousHashTest.cpp \
