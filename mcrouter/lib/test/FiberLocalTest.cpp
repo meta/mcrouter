@@ -5,11 +5,15 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <atomic>
 #include <barrier>
 #include <memory>
 #include <thread>
 #include <vector>
 
+#include <folly/ScopeGuard.h>
+#include <folly/fibers/FiberManager.h>
+#include <folly/fibers/SimpleLoopController.h>
 #include <gtest/gtest.h>
 
 #include <mcrouter/lib/FiberLocal.h>
@@ -98,4 +102,91 @@ TEST(FiberLocalTest, accessFromThreadLocalDestructor) {
     Local::ref() = value;
   }).join();
   EXPECT_EQ(value.use_count(), 1);
+}
+
+namespace {
+struct tagCounted {};
+struct tagOther {};
+
+std::atomic<int> gCountedConstructed{0};
+std::atomic<int> gCountedDestroyed{0};
+
+struct Counted {
+  Counted() noexcept {
+    ++gCountedConstructed;
+  }
+  ~Counted() {
+    ++gCountedDestroyed;
+  }
+  int value{7};
+};
+} // namespace
+
+TEST(FiberLocalTest, constructsEveryLocalByDefault) {
+  using CountedLocal = FiberLocal<Counted, tagCounted>;
+  using OtherLocal = FiberLocal<intptr_t, tagOther>;
+  gCountedConstructed = 0;
+  gCountedDestroyed = 0;
+
+  std::thread([] { OtherLocal::ref() = 1; }).join();
+  EXPECT_EQ(gCountedConstructed, 1);
+  EXPECT_EQ(gCountedDestroyed, 1);
+
+  std::thread([] { EXPECT_EQ(CountedLocal::ref().value, 7); }).join();
+  EXPECT_EQ(gCountedConstructed, 2);
+  EXPECT_EQ(gCountedDestroyed, 2);
+}
+
+TEST(FiberLocalTest, lazyThreadsConstructOnlyTheLocalsTheyTouch) {
+  using CountedLocal = FiberLocal<Counted, tagCounted>;
+  using OtherLocal = FiberLocal<intptr_t, tagOther>;
+  gCountedConstructed = 0;
+  gCountedDestroyed = 0;
+
+  // Touches only another local: storage is allocated, Counted is never built.
+  std::thread([] {
+    constructFiberLocalsOnFirstUse(true);
+    OtherLocal::ref() = 1;
+  }).join();
+  EXPECT_EQ(gCountedConstructed, 0);
+  EXPECT_EQ(gCountedDestroyed, 0);
+
+  // First use constructs once; thread exit destroys it once.
+  std::thread([] {
+    constructFiberLocalsOnFirstUse(true);
+    EXPECT_EQ(CountedLocal::ref().value, 7);
+    CountedLocal::ref().value = 8;
+    EXPECT_EQ(CountedLocal::ref().value, 8);
+  }).join();
+  EXPECT_EQ(gCountedConstructed, 1);
+  EXPECT_EQ(gCountedDestroyed, 1);
+}
+
+TEST(FiberLocalTest, reusedStorageConstructsLocalsAfresh) {
+  using CountedLocal = FiberLocal<Counted, tagCounted>;
+  gCountedConstructed = 0;
+  gCountedDestroyed = 0;
+
+  constructFiberLocalsOnFirstUse(true);
+  cacheFreedFiberLocalStorage(4);
+  SCOPE_EXIT {
+    cacheFreedFiberLocalStorage(0);
+    constructFiberLocalsOnFirstUse(false);
+  };
+  folly::fibers::FiberManager manager(
+      FiberLocalType(),
+      std::make_unique<folly::fibers::SimpleLoopController>());
+  auto& loopController = dynamic_cast<folly::fibers::SimpleLoopController&>(
+      manager.loopController());
+  // The second fiber may get the storage the first one freed.
+  manager.addTask([] { CountedLocal::ref().value = 9; });
+  manager.addTask([] { EXPECT_EQ(CountedLocal::ref().value, 7); });
+  loopController.loop([&] {
+    if (!manager.hasTasks()) {
+      loopController.stop();
+    }
+  });
+
+  EXPECT_EQ(gCountedConstructed, 2);
+  EXPECT_EQ(gCountedDestroyed, 2);
 }

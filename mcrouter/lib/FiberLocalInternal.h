@@ -26,29 +26,52 @@ class FlsRegistry {
   using Destructor = void (*)(void* location);
 
   /**
-   * @return pointer to the local storage at the given offset
+   * @return pointer to the local at the given offset. On threads that opted
+   *   into lazy construction it is constructed here, with `constructor`, on
+   *   its first use in the thread or fiber; on other threads allocate()
+   *   already constructed every local.
    */
-  static void* get(FlsHandle offset) noexcept {
+  static void* get(FlsHandle offset, Constructor constructor) noexcept {
     auto& storage = localStorage();
     if (UNLIKELY(storage == nullptr)) {
       allocate();
     }
     assert(isSafe(offset));
-    return static_cast<char*>(storage) + offset;
+    char* local = static_cast<char*>(storage) + offset;
+    // Each local is preceded by its constructed flag; see registerFls().
+    char& constructed = local[-1];
+    if (UNLIKELY(!constructed)) {
+      constructor(local);
+      constructed = 1;
+    }
+    return local;
   }
 
   /**
-   * Free a set of local variables. Destructors are called on each
-   * variable if present.
+   * Free a set of local variables, destroying each constructed one.
    */
   static void freeLocalStorage(void* opaque_locals) noexcept;
 
   /**
-   * Allocate and construct all local variables for this thread or
-   * fiber.  Does nothing if this thread's or fiber's locals are
-   * already allocated.
+   * Allocate storage for all local variables of this thread or fiber and,
+   * unless the calling thread opted into lazy construction, construct them.
+   * Does nothing if this thread's or fiber's locals are already allocated.
    */
   static void allocate();
+
+  /**
+   * Construct the locals of storage allocated on the calling thread from now
+   * on as each is first used, instead of all of them at allocation. Pays off
+   * on threads whose fibers touch few of the registered locals.
+   */
+  static void setLazyConstruction(bool enable);
+
+  /**
+   * Keep up to `maxBlocks` storage blocks freed on the calling thread for its
+   * next allocations instead of freeing them. 0, the default, frees every
+   * block.
+   */
+  static void setFreedStorageCacheSize(std::size_t maxBlocks);
 
   /**
    * Register a new fiber local.

@@ -29,7 +29,8 @@ class FiberLocal {
    * @return R/W reference to this thread's or fiber's local instance.
    */
   static T& ref() {
-    return *static_cast<T*>(detail::FlsRegistry::get(handle_));
+    return *static_cast<T*>(
+        detail::FlsRegistry::get(handle_, &FiberLocal<T, Tag>::construct));
   }
 
  private:
@@ -55,6 +56,25 @@ detail::FlsRegistry::FlsHandle FiberLocal<T, Tag>::handle_ =
         alignof(T),
         &FiberLocal<T, Tag>::construct,
         &FiberLocal<T, Tag>::destruct);
+
+/**
+ * Makes fibers started on the calling thread from now on, and the thread
+ * itself if it has not used a fiber local yet, construct each fiber local
+ * on its first use instead of all registered ones up front. Off by default.
+ */
+inline void constructFiberLocalsOnFirstUse(bool enable) {
+  detail::FlsRegistry::setLazyConstruction(enable);
+}
+
+/**
+ * Keeps up to `maxBlocks` fiber-local storage blocks freed on the calling
+ * thread for reuse by its next fibers instead of freeing them, saving an
+ * allocation per fiber on threads that run a short fiber per request. 0, the
+ * default, frees every block.
+ */
+inline void cacheFreedFiberLocalStorage(std::size_t maxBlocks) {
+  detail::FlsRegistry::setFreedStorageCacheSize(maxBlocks);
+}
 
 /**
  * Pass FiberLocalType() to the FiberManager constructor
