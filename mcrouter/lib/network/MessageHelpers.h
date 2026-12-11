@@ -413,12 +413,11 @@ std::optional<int64_t> getMessageShardId(const Message& message) {
  * newly added field is handled here once, rather than by auditing every
  * construction site.
  *
- * Carries the RequestCommon context via copyRequestContextFrom (trace context,
- * CAT, client identifier, privacy agentic context, KCB identity, source IP,
- * write timestamp, reply-metadata bitmask) plus every MemcacheRequestCommon
- * field the two messages share: mcTenantId, bucketId, productId and
- * regionalizationEntity. Each is trait-guarded, so a message that lacks a
- * field -- ucache requests carry their own tenantId, for instance -- skips it.
+ * Carries the RequestCommon context via copyRequestContextFrom plus every
+ * MemcacheRequestCommon field the two messages share: mcTenantId, bucketId,
+ * productId and regionalizationEntity. Each is trait-guarded, so a message
+ * that lacks a field -- ucache requests carry their own tenantId, for
+ * instance -- skips it.
  *
  * Deliberate exclusions:
  *  - flags: call sites differ in whether they copy the parent's flags

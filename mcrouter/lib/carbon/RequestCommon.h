@@ -82,6 +82,10 @@ class RequestCommon : public MessageCommon {
 
   void setKcbIdentity(folly::StringPiece kcbIdentity) noexcept;
 
+  // An empty bucket key and an absent bucket key are distinct inputs.
+  const std::optional<std::string>& getBucketKey() const noexcept;
+  void setBucketKey(std::string bucketKey);
+
   /**
    * Encoded id of the Artillery block this request was sent from, or empty.
    * The legacy trace context has room for only the trace and edge ids, so this
@@ -96,7 +100,7 @@ class RequestCommon : public MessageCommon {
    * Copies every RequestCommon-level field that a derived sub-request must
    * inherit from the request it was built from: trace context, trace parent
    * block, CAT, client identifier, privacy agentic context, KCB identity,
-   * source IP, write timestamp and the reply-metadata bitmask.
+   * bucket key, source IP, write timestamp and the reply-metadata bitmask.
    *
    * Prefer memcache::copyInheritedRequestFields(), which calls this and also
    * carries the per-message fields (tenant, bucket, product, regionalization,
@@ -138,6 +142,8 @@ class RequestCommon : public MessageCommon {
   // When set, the transport writes it as the kcb_identity thrift header so
   // the UCache server can bind the cache key to this ACL group.
   std::optional<std::string> kcbIdentity_;
+  // In-process placement key for the whole request, not an item key.
+  std::optional<std::string> bucketKey_;
   // Encoded Artillery block id this request was sent from, or empty.
   std::string traceParentBlockId_;
   // Source ip address.

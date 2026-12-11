@@ -93,6 +93,14 @@ void RequestCommon::setKcbIdentity(folly::StringPiece kcbIdentity) noexcept {
   kcbIdentity_ = kcbIdentity.str();
 }
 
+const std::optional<std::string>& RequestCommon::getBucketKey() const noexcept {
+  return bucketKey_;
+}
+
+void RequestCommon::setBucketKey(std::string bucketKey) {
+  bucketKey_ = std::move(bucketKey);
+}
+
 const std::string& RequestCommon::traceParentBlockId() const noexcept {
   return traceParentBlockId_;
 }
@@ -109,6 +117,7 @@ void RequestCommon::copyRequestContextFrom(
   clientIdentifier_ = other.clientIdentifier_;
   privacyLibAgenticContext_ = other.privacyLibAgenticContext_;
   kcbIdentity_ = other.kcbIdentity_;
+  bucketKey_ = other.bucketKey_;
   sourceIpAddr_ = other.sourceIpAddr_;
   writeTimestamp_ = other.writeTimestamp_;
   replyBitMask_ = other.replyBitMask_;

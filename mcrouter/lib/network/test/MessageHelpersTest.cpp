@@ -71,6 +71,7 @@ TEST(MessageHelpersTest, GetLeaseTokenIfExist_NonLeaseTypes_ReturnsNullopt) {
 TEST(MessageHelpersTest, CopyInheritedRequestFields_CarriesEveryContextField) {
   McSetRequest from("parent_key");
   from.setKcbIdentity("memcache_test_acl");
+  from.setBucketKey("bucket-key");
   from.setCryptoAuthToken(std::string("serialized-cat"));
   from.setClientIdentifier("hashed-tls-identity");
   from.setPrivacyLibAgenticContext(std::string("agentic-context"));
@@ -87,6 +88,7 @@ TEST(MessageHelpersTest, CopyInheritedRequestFields_CarriesEveryContextField) {
   copyInheritedRequestFields(from, to);
 
   EXPECT_EQ(from.getKcbIdentity(), to.getKcbIdentity());
+  EXPECT_EQ(from.getBucketKey(), to.getBucketKey());
   EXPECT_EQ(from.getCryptoAuthToken(), to.getCryptoAuthToken());
   EXPECT_EQ(from.getClientIdentifier(), to.getClientIdentifier());
   EXPECT_EQ(
@@ -116,9 +118,11 @@ TEST(MessageHelpersTest, CopyInheritedRequestFields_CarriesEveryContextField) {
 TEST(MessageHelpersTest, CopyInheritedRequestFields_LeavesUnsetFieldsUnset) {
   McSetRequest from("parent_key");
   McGetRequest to("chunk_key");
+  to.setBucketKey("");
   copyInheritedRequestFields(from, to);
 
   EXPECT_FALSE(to.getKcbIdentity().has_value());
+  EXPECT_FALSE(to.getBucketKey().has_value());
   EXPECT_FALSE(to.getCryptoAuthToken().has_value());
   EXPECT_FALSE(to.getClientIdentifier().has_value());
   EXPECT_FALSE(to.getPrivacyLibAgenticContext().has_value());
