@@ -39,6 +39,7 @@ constexpr std::string_view kType("type");
 constexpr std::string_view kOperation("op");
 constexpr std::string_view kSourceRegion("src_region");
 constexpr std::string_view kCryptoAuthToken("cat");
+constexpr std::string_view kKcbIdentity("kcb_identity");
 
 /**
  * Functions to generate/validate key-value pairs for a DL record.

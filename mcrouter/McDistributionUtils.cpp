@@ -11,6 +11,8 @@
 #include <string>
 #include <utility>
 
+#include <folly/Conv.h>
+
 namespace facebook {
 namespace memcache {
 namespace mcrouter {
@@ -32,14 +34,22 @@ FOLLY_NOINLINE folly::exception_wrapper distributeWriteRequest(
     const std::string& sourceRegion,
     std::optional<std::string> message,
     bool secureWrites,
-    bool propagateCat) {
+    bool propagateCat,
+    bool propagateKcbIdentity) {
   std::optional<std::string> pool;
   if (!axonCtx->poolFilter.empty()) {
     pool.emplace(axonCtx->poolFilter);
   }
 
-  // Dedupe by request key to suppress hot keys at the write proxy.
-  auto dedupeKey = req.key()->fullKey().str();
+  const auto& kcbIdentity = req.getKcbIdentity();
+  const bool carriesKcbIdentity =
+      propagateKcbIdentity && kcbIdentity.has_value();
+  // Dedupe by request key to suppress hot keys at the write proxy. A SET under
+  // one KCB identity is a different item from a SET to the same key under
+  // another, so the identity the record carries is part of the dedupe key.
+  auto dedupeKey = carriesKcbIdentity
+      ? folly::to<std::string>(req.key()->fullKey(), '\0', *kcbIdentity)
+      : req.key()->fullKey().str();
   // Run serialization off fiber
   auto kvPairs = folly::fibers::runInMainContext([&req,
                                                   &targetRegion,
@@ -64,6 +74,9 @@ FOLLY_NOINLINE folly::exception_wrapper distributeWriteRequest(
   });
   if (propagateCat && req.getCryptoAuthToken().has_value()) {
     kvPairs.emplace(invalidation::kCryptoAuthToken, *req.getCryptoAuthToken());
+  }
+  if (carriesKcbIdentity) {
+    kvPairs.emplace(invalidation::kKcbIdentity, *kcbIdentity);
   }
   return axonCtx->writeProxyFn(
       bucketId, std::move(kvPairs), secureWrites, std::move(dedupeKey));

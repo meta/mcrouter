@@ -454,7 +454,8 @@ TEST(McDistributionUtilsTest, distributeSetKeyBasedDedupeKeyTest) {
 namespace {
 folly::F14FastMap<std::string, std::string> distributeSetKvPairs(
     const McSetRequest& req,
-    bool propagateCat) {
+    bool propagateCat,
+    bool propagateKcbIdentity = false) {
   folly::F14FastMap<std::string, std::string> kvPairs;
   auto axonCtx = std::make_shared<mcrouter::AxonContext>();
   axonCtx->writeProxyFn =
@@ -473,7 +474,8 @@ folly::F14FastMap<std::string, std::string> distributeSetKvPairs(
                    "altoona",
                    std::nullopt,
                    /*secureWrites=*/false,
-                   propagateCat)
+                   propagateCat,
+                   propagateKcbIdentity)
                    .has_exception_ptr());
   return kvPairs;
 }
@@ -504,5 +506,110 @@ TEST(McDistributionUtilsTest, distributeSetOmitsCatWhenRequestHasNone) {
       distributeSetKvPairs(McSetRequest("key1"), /*propagateCat=*/true);
 
   EXPECT_TRUE(kvPairs.find(kCryptoAuthToken) == kvPairs.end());
+}
+
+TEST(McDistributionUtilsTest, distributeSetAddsKcbIdentityWhenEnabled) {
+  auto req = McSetRequest("key1");
+  req.setKcbIdentity("kcb_acl");
+
+  const auto kvPairs = distributeSetKvPairs(
+      req, /*propagateCat=*/false, /*propagateKcbIdentity=*/true);
+
+  const auto it = kvPairs.find(kKcbIdentity);
+  ASSERT_TRUE(it != kvPairs.end());
+  EXPECT_EQ(it->second, "kcb_acl");
+}
+
+TEST(McDistributionUtilsTest, distributeSetOmitsKcbIdentityWhenDisabled) {
+  auto req = McSetRequest("key1");
+  req.setKcbIdentity("kcb_acl");
+
+  const auto kvPairs = distributeSetKvPairs(
+      req, /*propagateCat=*/true, /*propagateKcbIdentity=*/false);
+
+  EXPECT_TRUE(kvPairs.find(kKcbIdentity) == kvPairs.end());
+}
+
+TEST(McDistributionUtilsTest, distributeSetOmitsKcbIdentityWhenRequestHasNone) {
+  const auto kvPairs = distributeSetKvPairs(
+      McSetRequest("key1"),
+      /*propagateCat=*/false,
+      /*propagateKcbIdentity=*/true);
+
+  EXPECT_TRUE(kvPairs.find(kKcbIdentity) == kvPairs.end());
+}
+
+namespace {
+McSetRequest setRequestUnder(
+    folly::StringPiece key,
+    std::optional<folly::StringPiece> kcbIdentity) {
+  McSetRequest req(key);
+  if (kcbIdentity.has_value()) {
+    req.setKcbIdentity(*kcbIdentity);
+  }
+  return req;
+}
+
+std::optional<std::string> distributeSetDedupeKey(
+    const McSetRequest& req,
+    bool propagateKcbIdentity) {
+  std::optional<std::string> dedupeKey;
+  auto axonCtx = std::make_shared<mcrouter::AxonContext>();
+  axonCtx->writeProxyFn =
+      [&](auto,
+          auto&&,
+          bool,
+          std::optional<std::string> key) -> folly::exception_wrapper {
+    dedupeKey = std::move(key);
+    return folly::exception_wrapper();
+  };
+  EXPECT_FALSE(distributeWriteRequest(
+                   req,
+                   axonCtx,
+                   /*bucketId=*/1,
+                   "texas",
+                   "altoona",
+                   std::nullopt,
+                   /*secureWrites=*/false,
+                   /*propagateCat=*/false,
+                   propagateKcbIdentity)
+                   .has_exception_ptr());
+  return dedupeKey;
+}
+} // namespace
+
+// SETs to one key under two KCB identities are two items at the destination,
+// so the write proxy must not collapse them; repeats under one identity still
+// collapse.
+TEST(McDistributionUtilsTest, distributeSetDedupeKeySeparatesKcbIdentities) {
+  const auto dedupeKey = distributeSetDedupeKey(
+      setRequestUnder("key1", "acl_a"), /*propagateKcbIdentity=*/true);
+  ASSERT_TRUE(dedupeKey.has_value());
+
+  EXPECT_EQ(
+      distributeSetDedupeKey(setRequestUnder("key1", "acl_a"), true),
+      dedupeKey);
+  EXPECT_NE(
+      distributeSetDedupeKey(setRequestUnder("key1", "acl_b"), true),
+      dedupeKey);
+  EXPECT_NE(
+      distributeSetDedupeKey(setRequestUnder("key2", "acl_a"), true),
+      dedupeKey);
+  EXPECT_NE(
+      distributeSetDedupeKey(setRequestUnder("key1", std::nullopt), true),
+      dedupeKey);
+}
+
+TEST(
+    McDistributionUtilsTest,
+    distributeSetDedupeKeyIsRequestKeyWithoutIdentity) {
+  EXPECT_EQ(
+      distributeSetDedupeKey(
+          setRequestUnder("key1", "acl_a"), /*propagateKcbIdentity=*/false),
+      "key1");
+  EXPECT_EQ(
+      distributeSetDedupeKey(
+          setRequestUnder("key1", std::nullopt), /*propagateKcbIdentity=*/true),
+      "key1");
 }
 } // namespace facebook::memcache::invalidation::test

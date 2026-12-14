@@ -58,6 +58,8 @@ memcache::McDeleteRequest addDeleteRequestSource(
  * @param message Optional message to pass down with the record
  * @param secureWrites enable client identity check for writes
  * @param propagateCat add the request's CAT, if it has one, to the record
+ * @param propagateKcbIdentity add the request's KCB identity, if it has one,
+ *   to the record and to its dedupe key
  * @return exception thrown in case of failure
  */
 FOLLY_NOINLINE folly::exception_wrapper distributeWriteRequest(
@@ -68,7 +70,8 @@ FOLLY_NOINLINE folly::exception_wrapper distributeWriteRequest(
     const std::string& sourceRegion,
     std::optional<std::string> message = std::nullopt,
     bool secureWrites = false,
-    bool propagateCat = false);
+    bool propagateCat = false,
+    bool propagateKcbIdentity = false);
 
 /**
  * Distribute delete requests to Distribution layer.

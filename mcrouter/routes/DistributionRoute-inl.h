@@ -50,6 +50,11 @@ inline DistributionRouteSettings parseDistributionRouteSettings(
     settings.propagateCat =
         parseBool(*jPropagateCat, "distribution_propagate_cat_enabled");
   }
+  if (auto* jPropagateKcbIdentity =
+          json.get_ptr("distribution_propagate_kcb_identity_enabled")) {
+    settings.propagateKcbIdentity = parseBool(
+        *jPropagateKcbIdentity, "distribution_propagate_kcb_identity_enabled");
+  }
   return settings;
 }
 

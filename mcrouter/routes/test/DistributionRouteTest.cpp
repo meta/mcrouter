@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <folly/Range.h>
@@ -73,6 +74,13 @@ constexpr folly::StringPiece kCatPropagationConfig = R"(
   }
   )";
 
+constexpr folly::StringPiece kKcbIdentityPropagationConfig = R"(
+  {
+    "distribution_source_region": "oregon",
+    "distribution_propagate_kcb_identity_enabled": true
+  }
+  )";
+
 McSetRequest setRequestWithCat(folly::StringPiece key) {
   McSetRequest req(key);
   req.value() = folly::IOBuf(folly::IOBuf::COPY_BUFFER, "value");
@@ -80,23 +88,29 @@ McSetRequest setRequestWithCat(folly::StringPiece key) {
   return req;
 }
 
+McSetRequest setRequestWithKcbIdentity(folly::StringPiece key) {
+  auto req = setRequestWithCat(key);
+  req.setKcbIdentity("kcb_acl");
+  return req;
+}
+
 // Routes `req` to `targetRegion` ("" for a broadcast) through a
-// DistributionRoute built from `config`, and returns the CAT in the record
-// written to Axon.
-std::optional<std::string> distributedCat(
+// DistributionRoute built from `config`, and returns the value under
+// `recordKey` in the record written to Axon.
+std::optional<std::string> distributedRecordValue(
     folly::StringPiece config,
     const std::string& targetRegion,
-    const McSetRequest& req) {
-  std::optional<std::string> cat;
+    const McSetRequest& req,
+    std::string_view recordKey) {
+  std::optional<std::string> value;
   auto axonCtx = std::make_shared<AxonContext>();
   axonCtx->writeProxyFn =
       [&](auto,
           auto&& payload,
           bool,
           auto&& /* dedupeKey */) -> folly::exception_wrapper {
-    if (auto it = payload.find(invalidation::kCryptoAuthToken);
-        it != payload.end()) {
-      cat = it->second;
+    if (auto it = payload.find(recordKey); it != payload.end()) {
+      value = it->second;
     }
     return folly::exception_wrapper();
   };
@@ -117,7 +131,7 @@ std::optional<std::string> distributedCat(
       rh->route(req);
     });
   }});
-  return cat;
+  return value;
 }
 } // namespace
 
@@ -500,17 +514,21 @@ TEST(DistributionRouteTest, broadcastSet) {
 }
 
 TEST(DistributionRouteTest, crossRegionSetCarriesCat) {
-  const auto cat = distributedCat(
+  const auto cat = distributedRecordValue(
       kCatPropagationConfig,
       "georgia",
-      setRequestWithCat("/georgia/default/test1"));
+      setRequestWithCat("/georgia/default/test1"),
+      invalidation::kCryptoAuthToken);
 
   EXPECT_EQ(cat, "serialized_cat");
 }
 
 TEST(DistributionRouteTest, broadcastSetCarriesCat) {
-  const auto cat = distributedCat(
-      kCatPropagationConfig, "", setRequestWithCat("/*/*/test1"));
+  const auto cat = distributedRecordValue(
+      kCatPropagationConfig,
+      "",
+      setRequestWithCat("/*/*/test1"),
+      invalidation::kCryptoAuthToken);
 
   EXPECT_EQ(cat, "serialized_cat");
 }
@@ -522,12 +540,43 @@ TEST(DistributionRouteTest, setOmitsCatByDefault) {
   }
   )";
 
-  const auto cat = distributedCat(
+  const auto cat = distributedRecordValue(
       kDistributionRouteConfig,
       "georgia",
-      setRequestWithCat("/georgia/default/test1"));
+      setRequestWithCat("/georgia/default/test1"),
+      invalidation::kCryptoAuthToken);
 
   EXPECT_FALSE(cat.has_value());
+}
+
+TEST(DistributionRouteTest, crossRegionSetCarriesKcbIdentity) {
+  const auto kcbIdentity = distributedRecordValue(
+      kKcbIdentityPropagationConfig,
+      "georgia",
+      setRequestWithKcbIdentity("/georgia/default/test1"),
+      invalidation::kKcbIdentity);
+
+  EXPECT_EQ(kcbIdentity, "kcb_acl");
+}
+
+TEST(DistributionRouteTest, broadcastSetCarriesKcbIdentity) {
+  const auto kcbIdentity = distributedRecordValue(
+      kKcbIdentityPropagationConfig,
+      "",
+      setRequestWithKcbIdentity("/*/*/test1"),
+      invalidation::kKcbIdentity);
+
+  EXPECT_EQ(kcbIdentity, "kcb_acl");
+}
+
+TEST(DistributionRouteTest, catPropagationOmitsKcbIdentity) {
+  const auto kcbIdentity = distributedRecordValue(
+      kCatPropagationConfig,
+      "georgia",
+      setRequestWithKcbIdentity("/georgia/default/test1"),
+      invalidation::kKcbIdentity);
+
+  EXPECT_FALSE(kcbIdentity.has_value());
 }
 
 } // namespace facebook::memcache::mcrouter
