@@ -547,7 +547,12 @@ void buildStandaloneOptions(
   if (libmcrouterErrors.empty() && standaloneErrors.empty() &&
       cmdLineOpts.unrecognizedOptions.empty()) {
     standaloneApplyLunaSettings(
-        cmdLineOpts.flavor, libmcrouterOptions, standaloneOptions);
+        cmdLineOpts.flavor,
+        libmcrouterOptions,
+        standaloneOptions,
+        cmdLineOpts.libmcrouterOptionsOverrides,
+        cmdLineOpts.standaloneOptionsOverrides,
+        cmdLineOpts.lunaOverrideRequestSampleKey);
   }
   finalizeStandaloneOptions(standaloneOptions);
 

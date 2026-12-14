@@ -83,6 +83,10 @@ struct CmdLineOptions {
   // additional config params to merge into config_params after resolution.
   // Same format as --config-params: "name1:value1,name2:value2"
   std::string additionalConfigParams;
+
+  // A fixed Luna boolean sample key supplied by launcher code, not CLI input.
+  // Empty means no request. The caller-override gate still decides eligibility.
+  std::string lunaOverrideRequestSampleKey;
 };
 
 /**
