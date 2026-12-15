@@ -31,6 +31,7 @@ class McServerSession;
 namespace mcrouter {
 // forward declarations
 class McrouterStandaloneOptions;
+struct StandaloneLauncherOverrides;
 
 void standalonePreInitFromCommandLineOpts(
     const std::unordered_map<std::string, std::string>& standaloneOptionsDict);
@@ -51,9 +52,7 @@ void standaloneApplyLunaSettings(
     const std::string& selectedFlavor,
     McrouterOptions& opts,
     McrouterStandaloneOptions& standaloneOpts,
-    const std::unordered_map<std::string, std::string>& libraryOverrides,
-    const std::unordered_map<std::string, std::string>& serverOverrides,
-    const std::string& lunaOverrideRequestSampleKey);
+    const StandaloneLauncherOverrides& overrides);
 
 std::function<void(McServerSession&)> getConnectionAclChecker(
     const std::string& serviceIdentity,

@@ -5,9 +5,6 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#include <string>
-#include <unordered_map>
-
 #include <glog/logging.h>
 
 #include <folly/Singleton.h>
@@ -36,16 +33,12 @@ int main(int argc, char** argv) {
   CmdLineOptions cmdLineOpts =
       parseCmdLineOptions(argc, argv, MCROUTER_PACKAGE_STRING);
 
-  std::unordered_map<std::string, std::string> optionsDict;
-  std::unordered_map<std::string, std::string> standaloneOptionsDict;
-  getFlavorOptionsAndApplyOverrides(
-      cmdLineOpts, optionsDict, standaloneOptionsDict);
+  const auto loaded = loadStandaloneOptions(cmdLineOpts);
 
   setupStandaloneMcrouter(
       "mcrouter" /* default serviceName */,
       cmdLineOpts,
-      optionsDict,
-      standaloneOptionsDict,
+      loaded,
       opts,
       standaloneOpts);
 

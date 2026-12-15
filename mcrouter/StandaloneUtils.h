@@ -7,10 +7,10 @@
 
 #pragma once
 
-#include <unordered_map>
 #include <unordered_set>
 
 #include "mcrouter/Server.h"
+#include "mcrouter/StandaloneStartupOptions.h"
 #include "mcrouter/options.h"
 #include "mcrouter/standalone_options.h"
 
@@ -55,12 +55,8 @@ struct CmdLineOptions {
   // the flavor to use (or empty string if none was provided).
   std::string flavor;
 
-  // the libmcrouter options overrides (they will override flavor options).
-  std::unordered_map<std::string, std::string> libmcrouterOptionsOverrides;
-
-  // the stnadalone mcrouter options overrides (they will override flavor
-  // options).
-  std::unordered_map<std::string, std::string> standaloneOptionsOverrides;
+  // Command-line overrides and the launcher-only Luna request, if any.
+  StandaloneLauncherOverrides overrides;
 
   // the list of invalid/unrecognized option overrides.
   std::unordered_set<std::string> unrecognizedOptions;
@@ -83,10 +79,6 @@ struct CmdLineOptions {
   // additional config params to merge into config_params after resolution.
   // Same format as --config-params: "name1:value1,name2:value2"
   std::string additionalConfigParams;
-
-  // A fixed Luna boolean sample key supplied by launcher code, not CLI input.
-  // Empty means no request. The caller-override gate still decides eligibility.
-  std::string lunaOverrideRequestSampleKey;
 };
 
 /**
@@ -100,22 +92,9 @@ struct CmdLineOptions {
 CmdLineOptions
 parseCmdLineOptions(int argc, char** argv, std::string pkgName = "");
 
-/**
- * Fills in libmcrouterOptions and standaloneOptions by first reading data from
- * the flavor (in cmdLineOpts.flavor), and then applying the command-line
- * overrides (in cmdLineOpts.libmcrouterOptionsOverrides and
- * cmdLineOpts.standaloneOptionsOverrides).
- *
- * @param cmdLineOpts             The result of parseCmdLineOptions() funciton.
- * @param libmcrouterOptionsDict  Output argument with the final libmcrouter
- *                                options.
- * @param standaloneOptionsDict   Output argument with the final standalone
- *                                mcrouter options.
- */
-void getFlavorOptionsAndApplyOverrides(
-    const CmdLineOptions& cmdLineOpts,
-    std::unordered_map<std::string, std::string>& libmcrouterOptionsDict,
-    std::unordered_map<std::string, std::string>& standaloneOptionsDict);
+// Loads one router's flavor, then applies its command-line overrides.
+LoadedStandaloneOptions loadStandaloneOptions(
+    const CmdLineOptions& cmdLineOpts);
 
 /**
  * Process-wide setup that must precede buildStandaloneOptions(), because
@@ -142,8 +121,7 @@ void initStandaloneProcessEarly(
 void buildStandaloneOptions(
     const std::string& serviceName,
     const CmdLineOptions& cmdLineOpts,
-    const std::unordered_map<std::string, std::string>& libmcrouterOptionsDict,
-    const std::unordered_map<std::string, std::string>& standaloneOptionsDict,
+    const LoadedStandaloneOptions& loaded,
     McrouterOptions& libmcrouterOptions,
     McrouterStandaloneOptions& standaloneOptions);
 
@@ -175,11 +153,8 @@ void initStandaloneProcess(
  *
  * @param serviceName             Mcrouter's service_name.
  * @param cmdLineOpts             The result of parseCmdLineOptions() funciton.
- * @param libmcrouterOptionsDict  The final libmcrouter options, as returned by
- *                                getFlavorOptionsAndApplyOverrides().
- * @param standaloneOptionsDict   The final standalone mcrouter options, as
- *                                returned by
- *                                getFlavorOptionsAndApplyOverrides().
+ * @param loaded                  One router's loaded library and server
+ *                                dictionaries, after CLI precedence.
  * @param libmcrouterOptions      Output argument with the final libmcrouter
  *                                options object.
  * @param standaloneOptions       Output argument with the final standalone
@@ -188,8 +163,7 @@ void initStandaloneProcess(
 void setupStandaloneMcrouter(
     const std::string& serviceName,
     const CmdLineOptions& cmdLineOpts,
-    const std::unordered_map<std::string, std::string>& libmcrouterOptionsDict,
-    const std::unordered_map<std::string, std::string>& standaloneOptionsDict,
+    const LoadedStandaloneOptions& loaded,
     McrouterOptions& libmcrouterOptions,
     McrouterStandaloneOptions& standaloneOptions);
 

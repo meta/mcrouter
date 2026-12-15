@@ -361,11 +361,11 @@ CmdLineOptions parseCmdLineOptions(int argc, char** argv, std::string pkgName) {
               return false;
             };
 
-        if (find_and_set(optionData, res.libmcrouterOptionsOverrides)) {
+        if (find_and_set(optionData, res.overrides.library)) {
           break;
         }
 
-        if (find_and_set(standaloneData, res.standaloneOptionsOverrides)) {
+        if (find_and_set(standaloneData, res.overrides.server)) {
           break;
         }
 
@@ -375,15 +375,14 @@ CmdLineOptions parseCmdLineOptions(int argc, char** argv, std::string pkgName) {
           if (strcmp(optarg, "auto") == 0) {
             int nprocs = folly::available_concurrency();
             if (nprocs > 0) {
-              res.libmcrouterOptionsOverrides["num_proxies"] =
-                  std::to_string(nprocs);
+              res.overrides.library["num_proxies"] = std::to_string(nprocs);
             } else {
               LOG(INFO) << "Couldn't determine how many cores are available. "
                            "Defaulting to "
                         << DEFAULT_NUM_PROXIES << " proxy thread(s)";
             }
           } else {
-            res.libmcrouterOptionsOverrides["num_proxies"] = optarg;
+            res.overrides.library["num_proxies"] = optarg;
           }
         } else if (
             strcmp("validate-config", longOptions[longIndex].name) == 0) {
@@ -398,7 +397,7 @@ CmdLineOptions parseCmdLineOptions(int argc, char** argv, std::string pkgName) {
         } else if (strcmp("retry-timeout", longOptions[longIndex].name) == 0) {
           LOG(WARNING) << "--retry-timeout is deprecated, use"
                           " --probe-timeout-initial";
-          res.libmcrouterOptionsOverrides["probe_delay_initial_ms"] = optarg;
+          res.overrides.library["probe_delay_initial_ms"] = optarg;
         } else if (strcmp("service-name", longOptions[longIndex].name) == 0) {
           // setup service name for standalone mcrouter
           res.serviceName = optarg;
@@ -425,40 +424,32 @@ CmdLineOptions parseCmdLineOptions(int argc, char** argv, std::string pkgName) {
   return res;
 }
 
-void getFlavorOptionsAndApplyOverrides(
-    const CmdLineOptions& cmdLineOpts,
-    std::unordered_map<std::string, std::string>& libmcrouterOptionsDict,
-    std::unordered_map<std::string, std::string>& standaloneOptionsDict) {
+LoadedStandaloneOptions loadStandaloneOptions(
+    const CmdLineOptions& cmdLineOpts) {
+  const auto& overrides = cmdLineOpts.overrides;
   // This has to be called before reading from the flavor files, because it
   // may affect the way we read from flavors (fb-only).
-  standalonePreInitFromCommandLineOpts(cmdLineOpts.standaloneOptionsOverrides);
-
-  // Extract disable_flavor_override from CLI opts to pass through the
-  // flavor loading call chain (fb-only: controls override file reading).
-  bool disableFlavorOverride = false;
-  auto disableIt =
-      cmdLineOpts.standaloneOptionsOverrides.find("disable_flavor_override");
-  if (disableIt != cmdLineOpts.standaloneOptionsOverrides.end()) {
-    disableFlavorOverride =
-        (disableIt->second == "1" || disableIt->second == "true");
-  }
+  standalonePreInitFromCommandLineOpts(overrides.server);
 
   if (cmdLineOpts.flavor.empty()) {
-    libmcrouterOptionsDict = cmdLineOpts.libmcrouterOptionsOverrides;
-    standaloneOptionsDict = cmdLineOpts.standaloneOptionsOverrides;
-  } else {
-    read_standalone_flavor(
-        cmdLineOpts.flavor,
-        libmcrouterOptionsDict,
-        standaloneOptionsDict,
-        disableFlavorOverride);
-    for (auto& it : cmdLineOpts.libmcrouterOptionsOverrides) {
-      libmcrouterOptionsDict[it.first] = it.second;
-    }
-    for (auto& it : cmdLineOpts.standaloneOptionsOverrides) {
-      standaloneOptionsDict[it.first] = it.second;
-    }
+    return {.library = overrides.library, .server = overrides.server};
   }
+
+  // The standalone CLI flag also controls the Meta flavor file loader.
+  const auto disableIt = overrides.server.find("disable_flavor_override");
+  const bool disableFlavorOverride = disableIt != overrides.server.end() &&
+      (disableIt->second == "1" || disableIt->second == "true");
+
+  LoadedStandaloneOptions loaded;
+  read_standalone_flavor(
+      cmdLineOpts.flavor, loaded.library, loaded.server, disableFlavorOverride);
+  for (const auto& [key, value] : overrides.library) {
+    loaded.library[key] = value;
+  }
+  for (const auto& [key, value] : overrides.server) {
+    loaded.server[key] = value;
+  }
+  return loaded;
 }
 
 void initStandaloneProcessEarly(
@@ -494,14 +485,11 @@ void initStandaloneProcessEarly(
 void buildStandaloneOptions(
     const std::string& serviceName,
     const CmdLineOptions& cmdLineOpts,
-    const std::unordered_map<std::string, std::string>& libmcrouterOptionsDict,
-    const std::unordered_map<std::string, std::string>& standaloneOptionsDict,
+    const LoadedStandaloneOptions& loaded,
     McrouterOptions& libmcrouterOptions,
     McrouterStandaloneOptions& standaloneOptions) {
-  auto libmcrouterErrors =
-      libmcrouterOptions.updateFromDict(libmcrouterOptionsDict);
-  auto standaloneErrors =
-      standaloneOptions.updateFromDict(standaloneOptionsDict);
+  auto libmcrouterErrors = libmcrouterOptions.updateFromDict(loaded.library);
+  auto standaloneErrors = standaloneOptions.updateFromDict(loaded.server);
 
   // Merge additional-config-params into config_params.
   // Additional params take precedence over existing config_params.
@@ -550,9 +538,7 @@ void buildStandaloneOptions(
         cmdLineOpts.flavor,
         libmcrouterOptions,
         standaloneOptions,
-        cmdLineOpts.libmcrouterOptionsOverrides,
-        cmdLineOpts.standaloneOptionsOverrides,
-        cmdLineOpts.lunaOverrideRequestSampleKey);
+        cmdLineOpts.overrides);
   }
   finalizeStandaloneOptions(standaloneOptions);
 
@@ -598,18 +584,12 @@ void initStandaloneProcess(
 void setupStandaloneMcrouter(
     const std::string& serviceName,
     const CmdLineOptions& cmdLineOpts,
-    const std::unordered_map<std::string, std::string>& libmcrouterOptionsDict,
-    const std::unordered_map<std::string, std::string>& standaloneOptionsDict,
+    const LoadedStandaloneOptions& loaded,
     McrouterOptions& libmcrouterOptions,
     McrouterStandaloneOptions& standaloneOptions) {
-  initStandaloneProcessEarly(cmdLineOpts, standaloneOptionsDict);
+  initStandaloneProcessEarly(cmdLineOpts, loaded.server);
   buildStandaloneOptions(
-      serviceName,
-      cmdLineOpts,
-      libmcrouterOptionsDict,
-      standaloneOptionsDict,
-      libmcrouterOptions,
-      standaloneOptions);
+      serviceName, cmdLineOpts, loaded, libmcrouterOptions, standaloneOptions);
   initStandaloneProcess(cmdLineOpts, libmcrouterOptions, standaloneOptions);
 }
 

@@ -239,6 +239,7 @@ mcrouter_SOURCES = \
   ServerOnRequest.h \
   StandaloneConfig.cpp \
   StandaloneConfig.h \
+  StandaloneStartupOptions.h \
   StandaloneUtils.cpp \
   StandaloneUtils.h \
   standalone_options.h \

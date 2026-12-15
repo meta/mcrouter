@@ -40,19 +40,11 @@ struct BuiltOptions {
 BuiltOptions build(const std::string& serviceName, const std::string& port) {
   auto cmdLineOpts =
       parse({"mcrouter", "--port", port, "--config", "file:/dev/null"});
-  std::unordered_map<std::string, std::string> optionsDict;
-  std::unordered_map<std::string, std::string> standaloneOptionsDict;
-  getFlavorOptionsAndApplyOverrides(
-      cmdLineOpts, optionsDict, standaloneOptionsDict);
+  const auto loaded = loadStandaloneOptions(cmdLineOpts);
 
   BuiltOptions res;
   buildStandaloneOptions(
-      serviceName,
-      cmdLineOpts,
-      optionsDict,
-      standaloneOptionsDict,
-      res.opts,
-      res.standaloneOpts);
+      serviceName, cmdLineOpts, loaded, res.opts, res.standaloneOpts);
   return res;
 }
 
@@ -105,8 +97,7 @@ TEST(StandaloneUtilsDeathTest, StartupRejectsOverflowingMultiplier) {
         buildStandaloneOptions(
             "svc",
             cmd,
-            {},
-            {{"ports", "5000"}, {"core_multiplier", "1e100"}},
+            {.server = {{"ports", "5000"}, {"core_multiplier", "1e100"}}},
             options,
             standalone);
       },
