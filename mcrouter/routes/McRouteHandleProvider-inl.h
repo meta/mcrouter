@@ -53,7 +53,7 @@
     !defined(ANDROID) && !defined(MCROUTER_OSS_BUILD)
 #include "mcrouter/lib/network/facebook/MetaRoceTransport-inl.h"
 #include "mcrouter/lib/network/facebook/MetaRoceTransport.h"
-#include "ucache/server/xdp/metaroce/HardwareTimestampClock.h" // @manual=//ucache/server/xdp/metaroce:metaroce_hardware_timestamp_clock
+#include "thrift_fb/fast_thrift/transport/metaroce/protocol/HardwareTimestampClock.h" // @manual=//thrift_fb/fast_thrift/transport/metaroce/protocol:hardware_timestamp_clock
 #endif
 #include "mcrouter/lib/network/gen/MemcacheRouterInfo.h"
 #include "mcrouter/routes/AllFastestRouteFactory.h"
