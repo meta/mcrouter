@@ -377,7 +377,8 @@ class HasReplySourceBitMaskTrait<
 template <typename Message>
 uint32_t getReplySourceBitMask(const Message& message) {
   if constexpr (HasReplySourceBitMaskTrait<Message>::value) {
-    if (message.replySourceBitMask_ref().has_value()) {
+    if (apache::thrift::is_non_optional_field_set_manually_or_by_serializer(
+            message.replySourceBitMask_ref())) {
       return message.replySourceBitMask_ref().value();
     }
   }
