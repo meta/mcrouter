@@ -123,6 +123,9 @@ class CarbonRequestHandler : public facebook::memcache::CarbonMessageDispatcher<
       [[maybe_unused]] bool loggingEnabled) {
 #ifndef LIBMC_FBTRACE_DISABLE
     folly::RequestContextScopeGuard requestContextGuard;
+    // Outlives callOnRequest() so that ~TracingData()'s flush follows the
+    // reply's RPCTracer::sendResponse() when the handler replies inline.
+    std::shared_ptr<facebook::mcrouter::TracingData> tracingDataHolder;
     if (loggingEnabled) {
       auto tracingData = facebook::mcrouter::traceRequestReceived(
           req.traceContext(), Request::name);
@@ -132,6 +135,7 @@ class CarbonRequestHandler : public facebook::memcache::CarbonMessageDispatcher<
         facebook::mcrouter::extractAndSetCallerIdentities(
             *tracingData, getContextThriftRequestContext(ctx));
         tracingData->startCounters();
+        tracingDataHolder = std::move(tracingData);
       }
     } else if (facebook::mcrouter::traceEchoOnlyRequestReceived(
                    req.traceContext())) {
