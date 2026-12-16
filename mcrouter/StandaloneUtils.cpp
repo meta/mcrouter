@@ -361,11 +361,11 @@ CmdLineOptions parseCmdLineOptions(int argc, char** argv, std::string pkgName) {
               return false;
             };
 
-        if (find_and_set(optionData, res.overrides.library)) {
+        if (find_and_set(optionData, res.launcherOverrides.library)) {
           break;
         }
 
-        if (find_and_set(standaloneData, res.overrides.server)) {
+        if (find_and_set(standaloneData, res.launcherOverrides.server)) {
           break;
         }
 
@@ -375,14 +375,15 @@ CmdLineOptions parseCmdLineOptions(int argc, char** argv, std::string pkgName) {
           if (strcmp(optarg, "auto") == 0) {
             int nprocs = folly::available_concurrency();
             if (nprocs > 0) {
-              res.overrides.library["num_proxies"] = std::to_string(nprocs);
+              res.launcherOverrides.library["num_proxies"] =
+                  std::to_string(nprocs);
             } else {
               LOG(INFO) << "Couldn't determine how many cores are available. "
                            "Defaulting to "
                         << DEFAULT_NUM_PROXIES << " proxy thread(s)";
             }
           } else {
-            res.overrides.library["num_proxies"] = optarg;
+            res.launcherOverrides.library["num_proxies"] = optarg;
           }
         } else if (
             strcmp("validate-config", longOptions[longIndex].name) == 0) {
@@ -397,14 +398,14 @@ CmdLineOptions parseCmdLineOptions(int argc, char** argv, std::string pkgName) {
         } else if (strcmp("retry-timeout", longOptions[longIndex].name) == 0) {
           LOG(WARNING) << "--retry-timeout is deprecated, use"
                           " --probe-timeout-initial";
-          res.overrides.library["probe_delay_initial_ms"] = optarg;
+          res.launcherOverrides.library["probe_delay_initial_ms"] = optarg;
         } else if (strcmp("service-name", longOptions[longIndex].name) == 0) {
           // setup service name for standalone mcrouter
           res.serviceName = optarg;
         } else if (
             strcmp("additional-config-params", longOptions[longIndex].name) ==
             0) {
-          res.additionalConfigParams = optarg;
+          res.cliConfigParamPatchArg = optarg;
         } else {
           res.unrecognizedOptions.insert(argv[optind - 1]);
         }
@@ -426,27 +427,27 @@ CmdLineOptions parseCmdLineOptions(int argc, char** argv, std::string pkgName) {
 
 LoadedStandaloneOptions loadStandaloneOptions(
     const CmdLineOptions& cmdLineOpts) {
-  const auto& overrides = cmdLineOpts.overrides;
+  const auto& cliOverrides = cmdLineOpts.launcherOverrides;
   // This has to be called before reading from the flavor files, because it
   // may affect the way we read from flavors (fb-only).
-  standalonePreInitFromCommandLineOpts(overrides.server);
+  standalonePreInitFromCommandLineOpts(cliOverrides.server);
 
   if (cmdLineOpts.flavor.empty()) {
-    return {.library = overrides.library, .server = overrides.server};
+    return {.library = cliOverrides.library, .server = cliOverrides.server};
   }
 
   // The standalone CLI flag also controls the Meta flavor file loader.
-  const auto disableIt = overrides.server.find("disable_flavor_override");
-  const bool disableFlavorOverride = disableIt != overrides.server.end() &&
+  const auto disableIt = cliOverrides.server.find("disable_flavor_override");
+  const bool disableFlavorOverride = disableIt != cliOverrides.server.end() &&
       (disableIt->second == "1" || disableIt->second == "true");
 
   LoadedStandaloneOptions loaded;
   read_standalone_flavor(
       cmdLineOpts.flavor, loaded.library, loaded.server, disableFlavorOverride);
-  for (const auto& [key, value] : overrides.library) {
+  for (const auto& [key, value] : cliOverrides.library) {
     loaded.library[key] = value;
   }
-  for (const auto& [key, value] : overrides.server) {
+  for (const auto& [key, value] : cliOverrides.server) {
     loaded.server[key] = value;
   }
   return loaded;
@@ -493,14 +494,14 @@ void buildStandaloneOptions(
 
   // Merge additional-config-params into config_params.
   // Additional params take precedence over existing config_params.
-  if (!cmdLineOpts.additionalConfigParams.empty()) {
-    auto additionalConfigParams = options::parseStringMapOption(
-        cmdLineOpts.additionalConfigParams,
+  if (!cmdLineOpts.cliConfigParamPatchArg.empty()) {
+    auto configParamPatch = options::parseStringMapOption(
+        cmdLineOpts.cliConfigParamPatchArg,
         {
             .ignoreEmptyPairs = true,
             .overwriteDuplicateKeys = true,
         });
-    for (auto& [key, value] : additionalConfigParams) {
+    for (auto& [key, value] : configParamPatch) {
       libmcrouterOptions.config_params[key] = std::move(value);
     }
   }
@@ -538,7 +539,7 @@ void buildStandaloneOptions(
         cmdLineOpts.flavor,
         libmcrouterOptions,
         standaloneOptions,
-        cmdLineOpts.overrides);
+        cmdLineOpts.launcherOverrides);
   }
   finalizeStandaloneOptions(standaloneOptions);
 

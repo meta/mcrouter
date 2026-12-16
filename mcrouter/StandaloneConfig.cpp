@@ -34,7 +34,7 @@ void standaloneApplyLunaSettings(
     const std::string& /* selectedFlavor */,
     McrouterOptions& /* opts */,
     McrouterStandaloneOptions& /* standaloneOpts */,
-    const StandaloneLauncherOverrides& /* overrides */) {}
+    const StandaloneLauncherOverrides& /* launcherOverrides */) {}
 
 std::function<void(McServerSession&)> getConnectionAclChecker(
     const std::string& /* serviceIdentity */,

@@ -108,7 +108,7 @@ bool initCompression(CarbonRouterInstanceBase&) {
 
 void scheduleSingletonCleanup() {}
 
-std::unordered_map<std::string, folly::dynamic> additionalConfigParams() {
+std::unordered_map<std::string, folly::dynamic> getBuildMetadataRouteParams() {
   return std::unordered_map<std::string, folly::dynamic>();
 }
 

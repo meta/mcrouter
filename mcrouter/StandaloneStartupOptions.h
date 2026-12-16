@@ -21,12 +21,14 @@ struct LoadedStandaloneOptions {
   StandaloneOptionDict server;
 };
 
+// The two option dictionaries can affect legacy startup without a Luna request.
 struct StandaloneLauncherOverrides {
   StandaloneOptionDict library;
   StandaloneOptionDict server;
 
-  // Set by launcher code, not CLI input. An empty key makes no Luna request.
-  std::string lunaRequestSampleKey;
+  // Launcher code sets this sample key to request a Luna overlay. It is not a
+  // CLI input or an authorization decision; an empty key makes no request.
+  std::string lunaOverrideRequestKey;
 };
 
 } // namespace facebook::memcache::mcrouter

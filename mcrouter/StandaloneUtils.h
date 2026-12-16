@@ -56,7 +56,7 @@ struct CmdLineOptions {
   std::string flavor;
 
   // Command-line overrides and the launcher-only Luna request, if any.
-  StandaloneLauncherOverrides overrides;
+  StandaloneLauncherOverrides launcherOverrides;
 
   // the list of invalid/unrecognized option overrides.
   std::unordered_set<std::string> unrecognizedOptions;
@@ -76,9 +76,9 @@ struct CmdLineOptions {
   // the service name we want to override
   std::string serviceName;
 
-  // additional config params to merge into config_params after resolution.
-  // Same format as --config-params: "name1:value1,name2:value2"
-  std::string additionalConfigParams;
+  // Raw --additional-config-params argument ("name:value,..."). Patches the
+  // parsed legacy config_params map by key; not part of the Luna overlay.
+  std::string cliConfigParamPatchArg;
 };
 
 /**

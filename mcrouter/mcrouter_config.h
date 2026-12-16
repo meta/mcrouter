@@ -155,7 +155,8 @@ bool initCompression(CarbonRouterInstanceBase& router);
 
 void scheduleSingletonCleanup();
 
-std::unordered_map<std::string, folly::dynamic> additionalConfigParams();
+// OSS supplies no build metadata to routing templates through this hook.
+std::unordered_map<std::string, folly::dynamic> getBuildMetadataRouteParams();
 
 std::optional<bool> getIsOffnet(const McrouterOptions& opts);
 

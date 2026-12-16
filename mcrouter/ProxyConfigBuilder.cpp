@@ -95,8 +95,8 @@ ProxyConfigBuilder::buildGlobalParams(
     globalParams.emplace("is-offnet", *isOffnet);
   }
 
-  auto additionalParams = additionalConfigParams();
-  for (auto& it : additionalParams) {
+  auto buildMetadataParams = getBuildMetadataRouteParams();
+  for (auto& it : buildMetadataParams) {
     globalParams.emplace(it.first, std::move(it.second));
   }
 
