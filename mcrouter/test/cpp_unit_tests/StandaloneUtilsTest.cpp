@@ -66,6 +66,24 @@ TEST(StandaloneUtilsTest, BuildStandaloneOptionsIsRepeatablePerRouter) {
   EXPECT_EQ(std::vector<uint16_t>{5002}, b.standaloneOpts.ports);
 }
 
+TEST(StandaloneUtilsTest, CliReplacesConfigParamsBeforeApplyingKeyPatch) {
+  const auto cmd = parse(
+      {"mcrouter",
+       "--port=5000",
+       "--config=file:/dev/null",
+       "--config-params=discard:old",
+       "--config-params=keep:cli,shared:cli",
+       "--additional-config-params=shared:first,,extra:patch,shared:last,"});
+  const auto loaded = loadStandaloneOptions(cmd);
+  McrouterOptions options;
+  McrouterStandaloneOptions standalone;
+  buildStandaloneOptions("svc", cmd, loaded, options, standalone);
+
+  const decltype(options.config_params) expected{
+      {"keep", "cli"}, {"shared", "last"}, {"extra", "patch"}};
+  EXPECT_EQ(options.config_params, expected);
+}
+
 TEST(StandaloneUtilsTest, ResolvesProxyCountUsingMultiplierAndThreshold) {
   const auto cores = folly::available_concurrency();
   ASSERT_GT(cores, 0);
