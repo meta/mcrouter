@@ -293,10 +293,9 @@ static int get_proc_stat(pid_t pid, proc_stat_data_t* data) {
   data->vsize = 0;
   data->rss = 0;
 
-  char stat_path[32];
-  snprintf(stat_path, sizeof(stat_path), "/proc/%d/stat", pid);
+  const std::string stat_path = fmt::format("/proc/{}/stat", pid);
 
-  FILE* stat_file = fopen(stat_path, "r");
+  FILE* stat_file = fopen(stat_path.c_str(), "r");
   if (stat_file == nullptr) {
     LOG(ERROR) << "Can't open process status information file: " << stat_path
                << ": " << strerror(errno);
