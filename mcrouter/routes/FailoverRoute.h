@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+#include <folly/CPortability.h>
+
 #include "mcrouter/CarbonRouterInstanceBase.h"
 #include "mcrouter/LeaseTokenMap.h"
 #include "mcrouter/McReqUtil.h"
@@ -262,7 +264,7 @@ class FailoverRoute {
 
     auto policyCtx = failoverPolicy_.context(req);
     auto iter = failoverPolicy_.begin(req, policyCtx);
-    auto normalReply = iter->route(req);
+    FOLLY_UNINITIALIZED auto normalReply = iter->route(req);
     if (rateLimiter_) {
       rateLimiter_->bumpTotalReqs();
     }

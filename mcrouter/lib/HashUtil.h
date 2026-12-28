@@ -9,6 +9,7 @@
 
 #include <vector>
 
+#include <folly/CPortability.h>
 #include <folly/Range.h>
 
 namespace facebook {
@@ -27,7 +28,7 @@ typename std::invoke_result<F, folly::StringPiece>::type hashWithSalt(
     return hashFunc({buff, buff + keySaltSize});
   };
   if (keySaltSize <= kMaxKeySaltSize) {
-    char c[kMaxKeySaltSize];
+    FOLLY_UNINITIALIZED char c[kMaxKeySaltSize];
     return copyAndHash(c);
   } else {
     std::vector<char> vc(keySaltSize);
