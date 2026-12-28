@@ -14,6 +14,7 @@
 
 #include <fmt/format.h>
 
+#include <folly/CPortability.h>
 #include <folly/Random.h>
 #include <folly/ScopeGuard.h>
 #include <folly/fibers/Baton.h>
@@ -151,7 +152,7 @@ class LatencyInjectionRoute {
 
     std::chrono::microseconds beforeReqLatency{0};
     std::chrono::microseconds afterReqLatency{0};
-    std::optional<Request> newReq;
+    FOLLY_UNINITIALIZED std::optional<Request> newReq;
 
     // Both beforeLatencyUs and afterLatencyUs fields have to be defined
     // for request specific latency injection to happen.
@@ -196,7 +197,7 @@ class LatencyInjectionRoute {
     }
 
     auto& reqToSend = newReq ? *newReq : req;
-    auto reply = rh_->route(reqToSend);
+    FOLLY_UNINITIALIZED auto reply = rh_->route(reqToSend);
     // Optimize out the logic that is related to request level latency injection
     // for protocols that does not support it
     if constexpr (HasAfterLatencyUsTrait<Request>::value) {

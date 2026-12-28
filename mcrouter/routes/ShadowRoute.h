@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include <folly/CPortability.h>
 #include <folly/Function.h>
 #include <folly/Optional.h>
 
@@ -85,7 +86,7 @@ class ShadowRoute {
   template <class Request>
   ReplyT<Request> route(const Request& req) const {
     std::shared_ptr<const Request> adjustedNormalReq;
-    folly::Optional<ReplyT<Request>> normalReply;
+    FOLLY_UNINITIALIZED folly::Optional<ReplyT<Request>> normalReply;
     for (const auto& iter : shadowData_) {
       if (shouldShadow(req, iter.second.get())) {
         auto shadow = iter.first;

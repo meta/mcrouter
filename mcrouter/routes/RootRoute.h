@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include <folly/CPortability.h>
 #include <folly/Likely.h>
 #include <folly/fibers/FiberManager.h>
 
@@ -90,7 +91,8 @@ class RootRoute {
        run in the background.
 
        This is a good default for /star/star/ requests. */
-    auto reply = getTargetsAndRoute(req.key_ref()->routingPrefix(), req);
+    FOLLY_UNINITIALIZED auto reply =
+        getTargetsAndRoute(req.key_ref()->routingPrefix(), req);
     if (isErrorResult(*reply.result_ref()) && opts_.group_remote_errors) {
       reply = ReplyT<Request>(carbon::Result::REMOTE_ERROR);
     }

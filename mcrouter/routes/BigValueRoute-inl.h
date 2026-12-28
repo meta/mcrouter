@@ -12,6 +12,7 @@
 
 #include <fmt/format.h>
 
+#include <folly/CPortability.h>
 #include <folly/Conv.h>
 #include <folly/Range.h>
 #include <folly/String.h>
@@ -307,7 +308,7 @@ template <class RouterInfo>
 McLeaseGetReply BigValueRoute<RouterInfo>::doLeaseGetRoute(
     const McLeaseGetRequest& req,
     size_t retriesLeft) const {
-  auto initialReply = ch_->route(req);
+  FOLLY_UNINITIALIZED auto initialReply = ch_->route(req);
   bool isBigValue = ((*initialReply.flags_ref() & MC_MSG_FLAG_BIG_VALUE) != 0);
   if (!isBigValue) {
     return initialReply;

@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+#include <folly/CPortability.h>
+
 #include "mcrouter/McrouterFiberContext.h"
 #include "mcrouter/ProxyDestination.h"
 #include "mcrouter/ProxyDestinationMap.h"
@@ -60,7 +62,7 @@ class ProxyRoute {
 
   template <class Request>
   ReplyT<Request> route(const Request& req) const {
-    auto reply = root_->route(req);
+    FOLLY_UNINITIALIZED auto reply = root_->route(req);
 
     auto& requestContext = fiber_local<RouterInfo>::getSharedCtx();
     requestContext->setFinalResult(*reply.result_ref());
