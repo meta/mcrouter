@@ -466,7 +466,8 @@ McRouteHandleProvider<RouterInfo>::makePool(
         } else if (ap->getProtocol() == mc_metaroce_protocol) {
           // Calibration can take 10 to 30 ms; do it here, not in the first
           // connect on a proxy thread.
-          metaroce::HardwareTimestampClock::calibrate();
+          apache::thrift::fast_thrift::transport::metaroce::
+              HardwareTimestampClock::calibrate();
           using Transport = MetaRoceTransport;
           auto destResult = createDestinationRoute<Transport>(
               std::move(ap),
