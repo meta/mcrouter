@@ -22,8 +22,11 @@ namespace memcache {
 
 /**
  * Sends the same request to all child route handles.
- * Returns the fastest non-error reply, or, if there are no non-error replies,
- * the last error reply.  All other requests complete asynchronously.
+ * Returns the fastest reply that is not a failover error (see
+ * isFailoverErrorResult() in McResUtil.h), or, if all replies are failover
+ * errors, the last one.  A miss (NOTFOUND) is not a failover error, so a fast
+ * miss is returned even when a slower child would return a hit.  All other
+ * requests complete asynchronously.
  */
 template <class RouteHandleIf>
 class AllFastestRoute {
