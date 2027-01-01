@@ -1,6 +1,9 @@
 [manifest]
 name = systemd
 
+[debs]
+libsystemd-dev
+
 [rpms]
 systemd
 systemd-devel
